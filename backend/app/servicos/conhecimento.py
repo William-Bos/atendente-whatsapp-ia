@@ -23,8 +23,15 @@ from app.models import Documento, Trecho
 
 TAMANHO_TRECHO = 600
 # Palavras que não ajudam a achar o assunto da pergunta
-PALAVRAS_VAZIAS = set(
-    ["a", "agora", "ai", "ainda", "antes", "aqui", "as", "ate", "aurora", "bem", "boa", "bom", "com", "como", "consigo", "da", "das", "de", "depois", "dia", "do", "dos", "e", "ela", "ele", "em", "essa", "esse", "esta", "estao", "este", "eu", "faz", "fazem", "fazer", "gostaria", "ha", "isso", "ja", "la", "lhe", "lo", "loja", "mais", "mas", "me", "meu", "minha", "muito", "na", "nao", "nas", "no", "noite", "nos", "o", "oferece", "oferecem", "oi", "ola", "onde", "os", "ou", "para", "pode", "podem", "por", "posso", "pra", "pro", "quais", "qual", "quando", "quanto", "quantos", "que", "queria", "quero", "saber", "sao", "se", "sem", "ser", "seu", "sim", "sobre", "sua", "tambem", "tarde", "te", "tem", "tenho", "ter", "trabalha", "trabalham", "tudo", "um", "uma", "umas", "uns", "vai", "vcs", "vende", "vendem", "vendemos", "vender", "voce", "voces", "vou"]
+PALAVRAS_VAZIAS = frozenset(
+    """
+    a agora ai ainda antes aqui as ate aurora bem boa bom com como consigo da das de depois dia do
+    dos e ela ele em essa esse esta estao este eu faz fazem fazer gostaria ha isso ja la lhe lo
+    loja mais mas me meu minha muito na nao nas no noite nos o oferece oferecem oi ola onde os ou
+    para pode podem por posso pra pro quais qual quando quanto quantos que queria quero saber sao
+    se sem ser seu sim sobre sua tambem tarde te tem tenho ter trabalha trabalham tudo um uma umas
+    uns vai vcs vende vendem vendemos vender voce voces vou
+    """.split()
 )
 JUNTAR_ATE = 80  # parágrafo curto (ex.: um título sozinho) gruda no próximo
 EXTENSOES_ACEITAS = {".txt", ".md", ".pdf"}

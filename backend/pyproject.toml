@@ -32,3 +32,4 @@ target-version = "py312"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "SIM"]
+ignore = ["SIM905"]  # listas de palavras ficam mais legíveis como texto + split()
