@@ -68,7 +68,7 @@ export function ConhecimentoPage() {
 function Explicacao({ onFechar }: { onFechar: () => void }) {
   const passos = [
     ['🔎', 'Busca', 'A cada pergunta, o sistema procura nas perguntas frequentes e nos documentos os trechos que falam do assunto (busca em português no PostgreSQL, que entende “parcelar” e “parcelamento” como a mesma coisa).'],
-    ['🤖', 'Resposta', 'Só esses trechos vão para a IA, que responde com base neles e diz a fonte. Se nada falar do assunto, ela não inventa: pede para reformular e depois chama um consultor.'],
+    ['🤖', 'Resposta', 'Só esses trechos vão para a IA, que responde com base neles e diz a fonte. Se nada falar do assunto, ela não inventa: pede para reformular e depois chama alguém do time.'],
     ['👍', 'Avaliação', 'No painel de atendimento ou em “Testar a IA”, marque se a resposta está certa. Errada? Escreva a certa, ou ela vai para Pendências.'],
     ['🧠', 'Memória', 'Respostas aprovadas são reaproveitadas para perguntas parecidas, sem chamar a IA: resposta na hora e zero token. Se a fonte mudar, a memória vence.'],
     ['🏆', 'Prova', 'As respostas aprovadas viram gabarito para comparar os modelos da Groq e ver qual acerta mais, mais rápido e gastando menos.'],

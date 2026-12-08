@@ -92,7 +92,7 @@ export function AtendimentoPage() {
               <Link to="/simulador" className="text-zap-verde underline">
                 simulador
               </Link>{' '}
-              e peça para falar com um consultor.
+              e peça para falar com um atendente.
             </p>
           </div>
         </div>

@@ -1,6 +1,6 @@
 // Gera os prints do README dirigindo o fluxo real no navegador.
 // Uso: node docs/prints/gerar-prints.mjs [http://localhost:5173]
-// (backend e frontend rodando; rode antes `python -m app.popular_demo` no backend)
+// (backend e frontend rodando). Começa aplicando o modelo de móveis com conversas de exemplo.
 import { createRequire } from 'node:module'
 import { dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -13,12 +13,11 @@ const PASTA = dirname(fileURLToPath(import.meta.url))
 const espera = (ms) => new Promise((r) => setTimeout(r, ms))
 
 const browser = await chromium.launch()
-const contexto = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 })
+const contexto = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2, locale: 'pt-BR' })
 const page = await contexto.newPage()
 
-for (const tel of ['5511987650001', '5511987650002', '5511987650003']) {
-  await fetch(`${BASE}/api/simulador/conversas/${tel}`, { method: 'DELETE' })
-}
+const aplicar = (codigo) => fetch(`${BASE}/api/negocio/modelos/${codigo}/aplicar?exemplos=true`, { method: 'POST' })
+await aplicar('moveis')
 
 async function cliente(nome) {
   await page.getByRole('button', { name: new RegExp(nome) }).click()
@@ -93,6 +92,22 @@ await page.screenshot({ path: `${PASTA}/06-memoria.png` })
 await page.goto(`${BASE}/conhecimento?aba=pendencias`)
 await espera(800)
 await page.screenshot({ path: `${PASTA}/07-pendencias.png` })
+
+// Um sistema, qualquer negócio: tela de configurações e o mesmo atendimento como clínica
+await page.goto(`${BASE}/configuracoes`)
+await espera(1200)
+await page.screenshot({ path: `${PASTA}/08-configuracoes.png` })
+
+await aplicar('clinica')
+await page.goto(`${BASE}/simulador`)
+await espera(1200)
+await cliente('Juliana Prado')
+await diz('oi')
+await diz('Me chamo Juliana, quero colocar aparelho')
+await diz('Quanto tempo dura o tratamento com aparelho?')
+await espera(600)
+await page.screenshot({ path: `${PASTA}/09-clinica.png` })
+await aplicar('moveis')
 
 await browser.close()
 console.log('Prints gerados em', PASTA)

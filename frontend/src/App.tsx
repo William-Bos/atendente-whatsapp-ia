@@ -6,6 +6,7 @@ import { SimuladorPage } from './pages/SimuladorPage'
 import { AtendimentoPage } from './pages/AtendimentoPage'
 import { LeadsPage } from './pages/LeadsPage'
 import { ConhecimentoPage } from './pages/ConhecimentoPage'
+import { ConfiguracoesPage } from './pages/ConfiguracoesPage'
 
 export function App() {
   const config = useQuery({ queryKey: ['config'], queryFn: api.config, staleTime: Infinity })
@@ -17,6 +18,7 @@ export function App() {
     { para: '/atendimento', rotulo: 'Atendimento', contador: naFila },
     { para: '/leads', rotulo: 'Leads e métricas' },
     { para: '/conhecimento', rotulo: 'Base de conhecimento' },
+    { para: '/configuracoes', rotulo: 'Configurações' },
   ]
 
   return (
@@ -26,7 +28,7 @@ export function App() {
           <div className="flex items-center gap-2.5">
             <img src="/favicon.svg" alt="" className="h-8 w-8" />
             <div className="leading-tight">
-              <div className="font-semibold">{config.data?.nomeLoja ?? 'Aurora Móveis Planejados'}</div>
+              <div className="font-semibold">{config.data?.nomeLoja ?? 'Carregando…'}</div>
               <div className="text-xs text-white/70">Atendente de WhatsApp com IA</div>
             </div>
           </div>
@@ -70,6 +72,7 @@ export function App() {
           <Route path="/atendimento/:id" element={<AtendimentoPage />} />
           <Route path="/leads" element={<LeadsPage />} />
           <Route path="/conhecimento" element={<ConhecimentoPage />} />
+          <Route path="/configuracoes" element={<ConfiguracoesPage />} />
           <Route path="*" element={<Navigate to="/simulador" replace />} />
         </Routes>
       </main>
@@ -83,6 +86,7 @@ function IndicadorAoVivo() {
     'ao-vivo': ['bg-emerald-400', 'Ao vivo'],
     conectando: ['bg-amber-300', 'Conectando…'],
     offline: ['bg-red-400', 'Reconectando…'],
+    consulta: ['bg-sky-300', 'Atualiza a cada 2s'],
   }[status]
   return (
     <span className="flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1">

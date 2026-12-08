@@ -74,7 +74,7 @@ export function LeadsPage() {
               }))}
             />
           </Cartao>
-          <Cartao titulo="Leads por ambiente de interesse">
+          <Cartao titulo="Leads por interesse">
             <BarrasHorizontais dados={m.leadsPorInteresse.map((i) => ({ rotulo: i.rotulo, valor: i.leads }))} />
           </Cartao>
         </div>

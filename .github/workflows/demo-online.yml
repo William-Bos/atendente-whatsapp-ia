@@ -1,0 +1,46 @@
+# Demo online (Vercel + Supabase).
+# - Manual: aplica as migrações no schema da demo e gera as conversas de exemplo.
+# - A cada 3 dias: gera de novo as conversas de exemplo, para os gráficos dos "últimos 7 dias"
+#   não ficarem vazios. Isso também mexe no banco e evita que o Supabase grátis pause o projeto.
+# Configurar em Settings > Secrets and variables > Actions:
+#   secret DATABASE_URL_ONLINE  (connection string do Supabase, modo "Session pooler", com postgresql+psycopg://)
+#   variável DATABASE_SCHEMA    (ex.: atendente)
+name: Demo online
+
+on:
+  workflow_dispatch:
+    inputs:
+      exemplos:
+        description: Gerar conversas de exemplo
+        type: boolean
+        default: true
+  schedule:
+    - cron: "0 9 */3 * *"
+
+jobs:
+  banco:
+    runs-on: ubuntu-latest
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL_ONLINE }}
+      DATABASE_SCHEMA: ${{ vars.DATABASE_SCHEMA || 'atendente' }}
+      VERCEL: "1"
+    steps:
+      - name: Banco online configurado?
+        id: banco
+        run: |
+          if [ -n "$DATABASE_URL" ]; then echo "ok=true" >> "$GITHUB_OUTPUT"
+          else echo "Sem o secret DATABASE_URL_ONLINE: nada a fazer."; fi
+      - uses: actions/checkout@v4
+        if: steps.banco.outputs.ok == 'true'
+      - uses: astral-sh/setup-uv@v6
+        if: steps.banco.outputs.ok == 'true'
+        with:
+          python-version: "3.13"
+      - run: uv sync --frozen --no-dev --directory backend
+        if: steps.banco.outputs.ok == 'true'
+      - name: Migrações
+        if: steps.banco.outputs.ok == 'true'
+        run: cd backend && uv run alembic upgrade head
+      - name: Conversas de exemplo
+        if: steps.banco.outputs.ok == 'true' && (github.event_name == 'schedule' || inputs.exemplos)
+        run: cd backend && uv run python -m app.popular_demo

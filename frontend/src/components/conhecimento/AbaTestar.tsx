@@ -1,10 +1,9 @@
 import { useState, type FormEvent } from 'react'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, type ResultadoTeste } from '../../lib/api'
 import { TextoWhatsApp } from '../TextoWhatsApp'
 import { AvaliacaoResposta } from '../AvaliacaoResposta'
 
-const EXEMPLOS = ['Vocês fazem painel ripado?', 'Posso cancelar depois de assinar?', 'Qual a garantia?', 'Vendem colchão?']
 
 const ORIGEM: Record<string, string> = {
   memoria: '🧠 Memória: resposta aprovada antes, sem chamar a IA (0 token)',
@@ -14,6 +13,7 @@ const ORIGEM: Record<string, string> = {
 
 export function AbaTestar() {
   const queryClient = useQueryClient()
+  const config = useQuery({ queryKey: ['config'], queryFn: api.config, staleTime: Infinity })
   const [pergunta, setPergunta] = useState('')
   const [resultado, setResultado] = useState<{ pergunta: string; dados: ResultadoTeste } | null>(null)
   const [avaliado, setAvaliado] = useState<'CERTA' | 'ERRADA' | null>(null)
@@ -75,7 +75,7 @@ export function AbaTestar() {
           </button>
         </form>
         <div className="flex flex-wrap gap-1.5">
-          {EXEMPLOS.map((e) => (
+          {(config.data?.exemplosTeste ?? []).map((e) => (
             <button
               key={e}
               onClick={() => {

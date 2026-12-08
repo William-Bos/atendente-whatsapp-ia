@@ -6,36 +6,18 @@ import { Celular } from '../components/Celular'
 import { Cartao, EtiquetaEstado, EtiquetaStatus } from '../components/Etiquetas'
 import { dataHora, hora, ROTULO_MOTIVO, telefone as formatarTelefone } from '../lib/formatar'
 
-/** Clientes fictícios para testar caminhos diferentes do atendimento. */
-const CLIENTES = [
-  {
-    nome: 'Mariana Costa',
-    telefone: '5511987650001',
-    roteiro: 'IA resolve sozinha',
-    sugestoes: ['oi', 'Qual o prazo de entrega?', 'Dá pra parcelar no cartão?', 'obrigada!'],
-  },
-  {
-    nome: 'Rafael Lima',
-    telefone: '5511987650002',
-    roteiro: 'Pede um consultor',
-    sugestoes: ['Quanto custa uma cozinha planejada?', 'Quero falar com um consultor', 'Moro no Jardim Europa'],
-  },
-  {
-    nome: 'Juliana Prado',
-    telefone: '5511987650003',
-    roteiro: 'Documento responde; depois a IA não sabe',
-    sugestoes: ['Me chamo Juliana, quero um closet', 'Vocês fazem painel ripado?', 'Vocês vendem colchão?', 'E sofá retrátil?'],
-  },
-]
-
 export function SimuladorPage() {
   const queryClient = useQueryClient()
-  const [ativo, setAtivo] = useState(CLIENTES[0])
+  const [indice, setIndice] = useState(0)
   const [sugestao, setSugestao] = useState<{ texto: string; id: number } | null>(null)
   const config = useQuery({ queryKey: ['config'], queryFn: api.config, staleTime: Infinity })
+  // Clientes fictícios do modelo de negócio atual, cada um testando um caminho do atendimento
+  const clientes = config.data?.clientesExemplo ?? []
+  const ativo = clientes[indice] ?? { nome: '', telefone: '', roteiro: '', sugestoes: [] }
   const conversa = useQuery({
     queryKey: ['simulador', ativo.telefone],
     queryFn: () => api.conversaDoTelefone(ativo.telefone),
+    enabled: !!ativo.telefone,
   })
   const recomecar = useMutation({
     mutationFn: () => api.recomecar(ativo.telefone),
@@ -55,10 +37,10 @@ export function SimuladorPage() {
             em outra aba para ver tudo chegar em tempo real.
           </p>
         </div>
-        {CLIENTES.map((cliente) => (
+        {clientes.map((cliente, i) => (
           <button
             key={cliente.telefone}
-            onClick={() => setAtivo(cliente)}
+            onClick={() => setIndice(i)}
             className={`w-full rounded-xl border px-3 py-2.5 text-left transition ${
               cliente.telefone === ativo.telefone
                 ? 'border-zap-verde bg-white shadow-sm ring-1 ring-zap-verde'
@@ -89,13 +71,13 @@ export function SimuladorPage() {
       <div className="mx-auto w-full max-w-[380px]">
         <div className="h-[720px] overflow-hidden rounded-[2.2rem] border-[10px] border-slate-900 bg-slate-900 shadow-xl">
           <div className="h-full overflow-hidden rounded-[1.6rem] bg-white">
-            <Celular
-              key={ativo.telefone}
+            {ativo.telefone && <Celular
+              key={`${config.data?.modeloNegocio}-${ativo.telefone}`}
               telefone={ativo.telefone}
               nomeCliente={ativo.nome}
-              nomeLoja={config.data?.nomeLoja ?? 'Aurora Móveis Planejados'}
+              nomeLoja={config.data?.nomeLoja ?? ''}
               textoSugerido={sugestao}
-            />
+            />}
           </div>
         </div>
       </div>
@@ -175,10 +157,10 @@ export function SimuladorPage() {
           <ul className="list-disc space-y-1 py-3 pr-4 pl-8 text-sm text-slate-600">
             <li>Busca a resposta na base de conhecimento (perguntas frequentes e documentos) e responde citando a fonte ({config.data?.provedorIa === 'groq' ? 'modelos open source via Groq' : 'provedor simulado'}).</li>
             <li>Pergunta parecida com uma resposta já aprovada sai direto da memória, sem chamar a IA.</li>
-            <li>Pediu atendente, consultor ou vendedor: vai direto para a fila.</li>
+            <li>Pediu para falar com uma pessoa: vai direto para a fila.</li>
             <li>Não soube responder duas vezes seguidas: chama um humano em vez de inventar.</li>
             <li>Fora do horário ({config.data?.horarioAtendimento}), avisa quando o time volta.</li>
-            <li>Nome e ambiente de interesse citados na conversa viram dados do lead.</li>
+            <li>Nome e interesse citados na conversa viram dados do lead.</li>
           </ul>
         </Cartao>
       </div>

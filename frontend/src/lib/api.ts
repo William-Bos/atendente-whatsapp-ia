@@ -58,8 +58,16 @@ export type ConversaDetalhe = ConversaResumo & { mensagens: Mensagem[]; eventos:
 
 export type Faq = { id: number; pergunta: string; resposta: string; palavrasChave: string[]; ativo: boolean }
 
+export type ClienteExemplo = { nome: string; telefone: string; roteiro: string; sugestoes: string[] }
+
 export type Config = {
   nomeLoja: string
+  segmento: string
+  emoji: string
+  modeloNegocio: string
+  cargoAtendente: string
+  clientesExemplo: ClienteExemplo[]
+  exemplosTeste: string[]
   provedorIa: 'groq' | 'simulado'
   modeloIa: string | null
   modeloSimples: string | null
@@ -69,6 +77,26 @@ export type Config = {
   statusLead: StatusLead[]
   horarioAtendimento: string
 }
+
+export type InteresseNegocio = { codigo?: string | null; rotulo: string; palavras: string[] }
+
+export type Negocio = {
+  nome: string
+  segmento: string
+  tomDeVoz: string
+  cargoAtendente: string
+  emoji: string
+  apresentacao: string
+  perguntaMenu: string
+  respostaInteresse: string
+  expediente: Record<string, [string, string]>
+  atendentes: string[]
+  interesses: InteresseNegocio[]
+}
+
+export type NegocioSalvo = Negocio & { modelo: string; editado: boolean; descricaoHorario: string }
+
+export type ModeloNegocio = { codigo: string; titulo: string; descricao: string; nome: string; emoji: string; atual: boolean }
 
 export type Metricas = {
   totalLeads: number
@@ -180,6 +208,13 @@ const json = (corpo: unknown) => JSON.stringify(corpo)
 
 export const api = {
   config: () => requisicao<Config>('/api/config'),
+
+  // Configurações do negócio
+  negocio: () => requisicao<NegocioSalvo>('/api/negocio'),
+  salvarNegocio: (dados: Negocio) => requisicao<NegocioSalvo>('/api/negocio', { method: 'PUT', body: json(dados) }),
+  modelosNegocio: () => requisicao<ModeloNegocio[]>('/api/negocio/modelos'),
+  aplicarModelo: (codigo: string, exemplos: boolean) =>
+    requisicao<NegocioSalvo>(`/api/negocio/modelos/${codigo}/aplicar?exemplos=${exemplos}`, { method: 'POST' }),
 
   // Simulador
   enviarComoCliente: (corpo: { telefone: string; nome?: string; texto?: string; opcaoId?: string }) =>

@@ -1,21 +1,38 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 
-type Status = 'conectando' | 'ao-vivo' | 'offline'
+type Status = 'conectando' | 'ao-vivo' | 'offline' | 'consulta'
 const Contexto = createContext<Status>('conectando')
 
 /**
  * Abre um WebSocket com o backend e, a cada evento (mensagem nova, conversa mudou
  * de estado, lead atualizado), manda o TanStack Query buscar de novo só o que mudou.
  * Se a conexão cair, tenta de novo com espera crescente (1s, 2s, 4s... até 15s).
+ *
+ * Onde não existe WebSocket (hospedagem serverless, como a Vercel), depois de
+ * 3 tentativas sem nunca conectar o painel passa a consultar a cada 2 segundos.
+ * Na Vercel (ou com `VITE_TEMPO_REAL=consulta`) já começa consultando, sem tentar o WebSocket.
  */
+const SO_CONSULTA = import.meta.env.VITE_TEMPO_REAL === 'consulta' || location.hostname.endsWith('.vercel.app')
+const INTERVALO_CONSULTA = 2000
 export function ProvedorTempoReal({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient()
   const [status, setStatus] = useState<Status>('conectando')
   const tentativas = useRef(0)
 
   useEffect(() => {
+    if (status !== 'consulta') return
+    queryClient.setDefaultOptions({ queries: { refetchInterval: INTERVALO_CONSULTA } })
+    queryClient.invalidateQueries()
+  }, [status, queryClient])
+
+  useEffect(() => {
+    if (SO_CONSULTA) {
+      setStatus('consulta')
+      return
+    }
     let ws: WebSocket | null = null
+    let conectouAlgumaVez = false
     let timer: number | undefined
     let ativo = true
 
@@ -23,6 +40,7 @@ export function ProvedorTempoReal({ children }: { children: ReactNode }) {
       const protocolo = location.protocol === 'https:' ? 'wss' : 'ws'
       ws = new WebSocket(`${protocolo}://${location.host}/api/ws`)
       ws.onopen = () => {
+        conectouAlgumaVez = true
         tentativas.current = 0
         setStatus('ao-vivo')
         queryClient.invalidateQueries() // pode ter perdido eventos enquanto estava fora
@@ -44,6 +62,10 @@ export function ProvedorTempoReal({ children }: { children: ReactNode }) {
       }
       ws.onclose = () => {
         if (!ativo) return
+        if (!conectouAlgumaVez && tentativas.current >= 2) {
+          setStatus('consulta') // servidor sem WebSocket: segue consultando
+          return
+        }
         setStatus('offline')
         const espera = Math.min(15000, 1000 * 2 ** tentativas.current++)
         timer = window.setTimeout(conectar, espera)
