@@ -25,6 +25,7 @@ class MensagemOut(Esquema):
     texto: str
     opcoes: list[Opcao] | None
     origem_resposta: str | None
+    fontes: list[str] | None = None
     criado_em: datetime
 
 
@@ -104,3 +105,63 @@ class FaqIn(Esquema):
 
 class FaqOut(FaqIn):
     id: int
+
+
+class DocumentoIn(Esquema):
+    titulo: str = Field(min_length=3, max_length=150)
+    conteudo: str = Field(min_length=20, max_length=200_000)
+    ativo: bool = True
+
+
+class DocumentoAtualizacao(Esquema):
+    titulo: str | None = Field(default=None, min_length=3, max_length=150)
+    conteudo: str | None = Field(default=None, min_length=20, max_length=200_000)
+    ativo: bool | None = None
+
+
+class TrechoOut(Esquema):
+    id: int
+    ordem: int
+    texto: str
+
+
+class DocumentoResumo(Esquema):
+    id: int
+    titulo: str
+    nome_arquivo: str | None
+    ativo: bool
+    criado_em: datetime
+    caracteres: int
+    total_trechos: int
+
+
+class DocumentoDetalhe(DocumentoResumo):
+    conteudo: str
+    trechos: list[TrechoOut]
+
+
+class TesteIn(Esquema):
+    pergunta: str = Field(min_length=2, max_length=500)
+
+
+class TrechoEncontradoOut(Esquema):
+    id: int
+    documento: str
+    texto: str
+    relevancia: float
+    cobertura: float
+
+
+class TesteOut(Esquema):
+    intencao: str
+    resposta: str
+    origem: str
+    fontes: list[str]
+    trechos: list[TrechoEncontradoOut]
+
+
+class PerguntaPendenteOut(Esquema):
+    id: int
+    texto: str
+    telefone: str
+    criado_em: datetime

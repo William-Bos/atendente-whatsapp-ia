@@ -39,7 +39,7 @@ def test_saudacao(texto):
 
 
 def test_nao_sabe_o_que_nao_esta_na_base():
-    assert perguntar("vocês vendem geladeira usada?").intencao == Intencao.NAO_SEI
+    assert perguntar("vocês vendem colchão?").intencao == Intencao.NAO_SEI
 
 
 def test_extrai_nome_e_interesse():

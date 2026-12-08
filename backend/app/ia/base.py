@@ -26,6 +26,17 @@ class FaqContexto:
 
 
 @dataclass(frozen=True)
+class TrechoContexto:
+    """Trecho de documento de treinamento achado pela busca para esta pergunta."""
+
+    id: int
+    documento: str
+    texto: str
+    cobertura: float  # fração das palavras importantes da pergunta presentes no trecho
+    termos_encontrados: int = 1
+
+
+@dataclass(frozen=True)
 class TrocaMensagem:
     autor: str  # "cliente" ou "loja"
     texto: str
@@ -39,6 +50,7 @@ class ContextoIA:
     interesses: dict[str, str]
     historico: list[TrocaMensagem] = field(default_factory=list)
     nome_cliente: str | None = None
+    trechos: list[TrechoContexto] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
@@ -49,6 +61,7 @@ class RespostaIA:
     interesse: str | None = None  # código de INTERESSES
     nome: str | None = None
     origem: str = "simulado"
+    fontes: tuple[str, ...] = ()  # de onde veio a resposta (pergunta frequente ou documento)
 
 
 class ErroProvedorIA(Exception):

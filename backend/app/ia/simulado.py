@@ -6,7 +6,7 @@ reserva quando a Groq está fora do ar.
 
 import re
 
-from app.ia.base import ContextoIA, Intencao, RespostaIA
+from app.ia.base import ContextoIA, FaqContexto, Intencao, RespostaIA
 from app.ia.texto import normalizar, palavras
 
 PEDIDO_HUMANO = re.compile(
@@ -50,9 +50,19 @@ class ProvedorSimulado:
         if DESPEDIDAS.search(texto) and len(texto.split()) <= 5:
             return RespostaIA(Intencao.DESPEDIDA, "Por nada! Se precisar, é só chamar por aqui. 😊", nome=nome)
 
-        faq = melhor_faq(texto, contexto)
+        faq, pontos_faq = melhor_faq(texto, contexto)
+        trecho = melhor_trecho(contexto)
+        # Uma palavra-chave solta numa pergunta frequente perde para um trecho que cobre quase toda a pergunta
+        if (faq is not None and pontos_faq < 2 and trecho is not None
+                and trecho.cobertura >= TRECHO_FORTE and trecho.termos_encontrados >= 2):
+            faq = None
         if faq is not None:
-            return RespostaIA(Intencao.RESPONDER, faq.resposta, faq_id=faq.id, interesse=interesse, nome=nome)
+            return RespostaIA(Intencao.RESPONDER, faq.resposta, faq_id=faq.id, interesse=interesse, nome=nome,
+                              fontes=(f"Pergunta frequente: {faq.pergunta}",))
+
+        if trecho is not None:
+            return RespostaIA(Intencao.RESPONDER, resumir_trecho(trecho.texto, contexto.mensagem),
+                              interesse=interesse, nome=nome, fontes=(trecho.documento,))
 
         if nome and not interesse:
             primeiro = nome.split()[0].capitalize()
@@ -89,7 +99,7 @@ def identificar_interesse(texto_normalizado: str) -> str | None:
     return None
 
 
-def melhor_faq(texto_normalizado: str, contexto: ContextoIA):
+def melhor_faq(texto_normalizado: str, contexto: ContextoIA) -> tuple[FaqContexto | None, int]:
     """Pontua cada pergunta frequente pelas palavras-chave encontradas na mensagem.
 
     Palavra-chave composta ("prazo de entrega") vale 2 pontos; simples vale 1.
@@ -109,6 +119,33 @@ def melhor_faq(texto_normalizado: str, contexto: ContextoIA):
         if pontos:
             pontuadas.append((pontos, faq))
     if not pontuadas:
-        return None
+        return None, 0
     pontuadas.sort(key=lambda p: p[0], reverse=True)
-    return pontuadas[0][1]
+    return pontuadas[0][1], pontuadas[0][0]
+
+
+COBERTURA_MINIMA = 0.5
+TRECHO_FORTE = 0.75
+
+
+def melhor_trecho(contexto: ContextoIA):
+    """Usa o trecho mais bem colocado na busca, se ele cobrir pelo menos metade da pergunta."""
+    candidatos = [t for t in contexto.trechos if t.cobertura >= COBERTURA_MINIMA]
+    return max(candidatos, key=lambda t: t.cobertura, default=None)
+
+
+def resumir_trecho(texto: str, pergunta: str, max_frases: int = 2) -> str:
+    """Resposta extrativa: as frases do trecho que mais têm a ver com a pergunta, na ordem original.
+
+    Compara pelo começo das palavras (5 letras), um radical simples: "ripados" ~ "ripado".
+    """
+    linhas = texto.strip().split("\n")
+    corpo = " ".join(linhas[1:]) if len(linhas) > 1 and len(linhas[0]) < 60 else " ".join(linhas)
+    frases = [f.strip() for f in re.split(r"(?<=[.!?])\s+", corpo) if f.strip()]
+    radicais = {p[:5] for p in palavras(pergunta) if len(p) > 2} - {p[:5] for p in PALAVRAS_IGNORADAS}
+
+    def pontos(frase: str) -> int:
+        return len(radicais & {p[:5] for p in palavras(frase)})
+
+    escolhidas = sorted(sorted(range(len(frases)), key=lambda i: -pontos(frases[i]))[:max_frases])
+    return " ".join(frases[i] for i in escolhidas)

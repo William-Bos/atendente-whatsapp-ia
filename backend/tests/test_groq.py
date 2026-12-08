@@ -75,3 +75,17 @@ def test_quando_a_groq_falha_o_simulado_responde():
     assert resposta.origem == "simulado"
     assert resposta.faq_id == 4
     assert provedor.falhas == 1
+
+
+def test_fontes_vem_dos_trechos_citados():
+    from app.ia.base import TrechoContexto
+
+    contexto = ContextoIA(
+        nome_loja="Loja", mensagem="painel ripado?", faqs=CONTEXTO.faqs, interesses=INTERESSES,
+        trechos=[TrechoContexto(7, "Manual", "Fazemos painel ripado.", 1.0)],
+    )
+    requisicoes: list[httpx.Request] = []
+    resposta = groq_respondendo({"intencao": "responder", "resposta": "Fazemos sim!", "trecho_ids": ["T7", 99]},
+                                guardar=requisicoes).responder(contexto)
+    assert resposta.fontes == ("Manual",)
+    assert "[T7] (Manual)" in json.loads(requisicoes[0].content)["messages"][0]["content"]

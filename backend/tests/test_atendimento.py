@@ -57,21 +57,21 @@ def test_pedir_atendente_coloca_na_fila_com_posicao(maria, joao):
 
 
 def test_ia_que_nao_sabe_duas_vezes_passa_para_humano(maria):
-    primeira = maria.diz("vocês vendem geladeira usada?")
+    primeira = maria.diz("vocês vendem colchão?")
     assert "não sei responder" in primeira[0]["texto"]
     assert [o["id"] for o in primeira[0]["opcoes"]] == ["humano", "menu"]
     assert estado(maria) == "BOT"
 
-    segunda = maria.diz("e fogão a lenha?")
+    segunda = maria.diz("e sofá de couro?")
     assert "consultor" in segunda[0]["texto"]
     conversa = maria.conversa()
     assert (conversa["estado"], conversa["motivoFila"]) == ("FILA", "IA_SEM_RESPOSTA")
 
 
 def test_resposta_certa_zera_as_tentativas(maria):
-    maria.diz("vocês vendem geladeira usada?")
+    maria.diz("vocês vendem colchão?")
     maria.diz("qual a garantia?")
-    maria.diz("e fogão a lenha?")
+    maria.diz("e sofá de couro?")
     assert estado(maria) == "BOT"
 
 

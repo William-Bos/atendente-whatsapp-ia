@@ -45,7 +45,11 @@ def banco():
 def limpar_dados():
     yield
     with engine.begin() as conexao:
-        conexao.execute(text("TRUNCATE evento_conversa, mensagem, conversa, lead RESTART IDENTITY CASCADE"))
+        conexao.execute(text(
+            "TRUNCATE evento_conversa, mensagem, conversa, lead, pergunta_pendente RESTART IDENTITY CASCADE"
+        ))
+        # mantém só o manual criado pela migração
+        conexao.execute(text("DELETE FROM documento WHERE id > (SELECT min(id) FROM documento)"))
 
 
 @pytest.fixture

@@ -16,8 +16,9 @@ INSTRUCOES = """Você é a assistente virtual da {loja} no WhatsApp. Fale portug
 com frases curtas, simpáticas e no máximo 3 frases (pode usar *negrito* do WhatsApp).
 
 Regras:
-1. Responda SOMENTE com base nas perguntas frequentes abaixo. Não invente preço, prazo ou condição.
-2. Se a pergunta não estiver coberta pelas perguntas frequentes, use a intenção "nao_sei".
+1. Responda SOMENTE com base nas perguntas frequentes e nos trechos de documentos abaixo. Pode combinar \
+informações e reescrever com suas palavras, mas não invente preço, prazo ou condição.
+2. Se nada abaixo responder a pergunta, use a intenção "nao_sei".
 3. Se o cliente pedir para falar com pessoa, atendente, vendedor ou consultor, use "humano".
 4. Cumprimento sem pergunta = "saudacao". Agradecimento ou tchau = "despedida".
 5. Se o cliente disser o nome dele, preencha "nome". Se citar um ambiente, preencha "interesse" \
@@ -26,9 +27,13 @@ com um destes códigos: {interesses}.
 Perguntas frequentes:
 {faqs}
 
+Trechos dos documentos da loja (os mais relacionados à pergunta):
+{trechos}
+
 Responda apenas com um JSON neste formato:
 {{"intencao": "saudacao|responder|humano|nao_sei|despedida", "resposta": "texto para o cliente", \
-"faq_id": número ou null, "interesse": "código" ou null, "nome": "nome" ou null}}"""
+"faq_id": número ou null, "trecho_ids": [números dos trechos usados], "interesse": "código" ou null, \
+"nome": "nome" ou null}}"""
 
 
 class ProvedorGroq:
@@ -43,10 +48,12 @@ class ProvedorGroq:
 
     def montar_mensagens(self, contexto: ContextoIA) -> list[dict]:
         faqs = "\n".join(f"[{f.id}] {f.pergunta}\n{f.resposta}" for f in contexto.faqs)
+        trechos = "\n\n".join(f"[T{t.id}] ({t.documento})\n{t.texto}" for t in contexto.trechos) or "(nenhum)"
         sistema = INSTRUCOES.format(
             loja=contexto.nome_loja,
             interesses=", ".join(contexto.interesses),
             faqs=faqs,
+            trechos=trechos,
         )
         if contexto.nome_cliente:
             sistema += f"\n\nO cliente se chama {contexto.nome_cliente}."
@@ -96,4 +103,15 @@ def interpretar(dados: dict, contexto: ContextoIA) -> RespostaIA:
     nome = dados.get("nome")
     nome = nome.strip()[:120] if isinstance(nome, str) and nome.strip() else None
 
-    return RespostaIA(intencao, texto, faq_id=faq_id, interesse=interesse, nome=nome, origem="groq")
+    fontes: list[str] = []
+    if faq_id:
+        fontes.append("Pergunta frequente: " + next(f.pergunta for f in contexto.faqs if f.id == faq_id))
+    trechos = {t.id: t for t in contexto.trechos}
+    for bruto in dados.get("trecho_ids") or []:
+        # o modelo às vezes devolve "T12" em vez de 12
+        tid = int(str(bruto).lstrip("Tt")) if str(bruto).lstrip("Tt").isdigit() else None
+        if tid in trechos and trechos[tid].documento not in fontes:
+            fontes.append(trechos[tid].documento)
+
+    return RespostaIA(intencao, texto, faq_id=faq_id, interesse=interesse, nome=nome, origem="groq",
+                      fontes=tuple(fontes))

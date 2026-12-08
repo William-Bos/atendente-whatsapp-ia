@@ -30,9 +30,10 @@ from app.dominio.estados import MotivoTransicao as M
 from app.dominio.estados import validar_transicao
 from app.dominio.leads import INTERESSES, StatusLead
 from app.dominio.mensagens import AutorMensagem
-from app.ia.base import ContextoIA, FaqContexto, Intencao, ProvedorIA, TrocaMensagem
-from app.models import Conversa, EventoConversa, Faq, Lead, Mensagem
+from app.ia.base import ContextoIA, FaqContexto, Intencao, ProvedorIA, TrechoContexto, TrocaMensagem
+from app.models import Conversa, EventoConversa, Faq, Lead, Mensagem, PerguntaPendente
 from app.schemas import ConversaResumo, MensagemOut
+from app.servicos.conhecimento import buscar_trechos
 from app.tempo_real import CentralTempoReal
 from app.whatsapp.mensageiro import MensageiroSimulado, MensageiroWhatsApp
 
@@ -127,6 +128,9 @@ class Atendimento:
                 conversa.tentativas_sem_resposta = 0
                 self._enviar_menu(conversa, saudacao=True)
             case Intencao.NAO_SEI:
+                # vira tarefa na tela de treinamento: "ensine a IA a responder isto"
+                self.sessao.add(PerguntaPendente(texto=texto or "", telefone=conversa.telefone,
+                                                 criado_em=self.relogio()))
                 conversa.tentativas_sem_resposta += 1
                 if conversa.tentativas_sem_resposta >= self.cfg.limite_tentativas_sem_resposta:
                     self._enviar_para_fila(conversa, M.IA_SEM_RESPOSTA)
@@ -139,7 +143,8 @@ class Atendimento:
                     )
             case Intencao.RESPONDER | Intencao.DESPEDIDA:
                 conversa.tentativas_sem_resposta = 0
-                self._registrar(self.mensageiro.enviar_texto(conversa, resposta.texto, origem=resposta.origem))
+                self._registrar(self.mensageiro.enviar_texto(conversa, resposta.texto, origem=resposta.origem,
+                                                             fontes=list(resposta.fontes) or None))
 
     def _cliente_na_fila(self, conversa: Conversa, opcao_id: str | None) -> None:
         if opcao_id == OPCAO_SAIR_FILA["id"]:
@@ -363,6 +368,10 @@ class Atendimento:
             interesses=INTERESSES,
             historico=historico,
             nome_cliente=conversa.lead.nome,
+            trechos=[
+                TrechoContexto(t.id, t.documento, t.texto, t.cobertura, t.termos_encontrados)
+                for t in buscar_trechos(self.sessao, texto)
+            ],
         )
 
     def _titulo_da_opcao(self, conversa: Conversa, opcao_id: str | None) -> str:

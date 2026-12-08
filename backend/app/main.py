@@ -8,7 +8,7 @@ from fastapi.responses import JSONResponse
 
 from app.config import obter_configuracoes
 from app.dominio.estados import TransicaoInvalida
-from app.rotas import conversas, faqs, leads, simulador, sistema
+from app.rotas import conversas, faqs, leads, simulador, sistema, treinamento
 from app.servicos.atendimento import ConversaNaoEncontrada, OperacaoNaoPermitida
 from app.tempo_real import central
 
@@ -35,7 +35,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-for modulo in (simulador, conversas, leads, faqs, sistema):
+for modulo in (simulador, conversas, leads, faqs, treinamento, sistema):
     app.include_router(modulo.rotas)
 
 

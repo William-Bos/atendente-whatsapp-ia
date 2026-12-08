@@ -1,6 +1,7 @@
 from datetime import datetime
 
 from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, Integer, String, Text, func
+from sqlalchemy.dialects.postgresql import TSVECTOR
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db import Base
@@ -64,6 +65,7 @@ class Mensagem(Base):
     texto: Mapped[str] = mapped_column(Text)
     opcoes: Mapped[list[dict] | None] = mapped_column(JSON)
     origem_resposta: Mapped[str | None] = mapped_column(String(20))  # groq | simulado | regra
+    fontes: Mapped[list[str] | None] = mapped_column(JSON)  # títulos usados pela IA para responder
     criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
@@ -78,4 +80,41 @@ class EventoConversa(Base):
     para: Mapped[str] = mapped_column(String(20))
     motivo: Mapped[str] = mapped_column(String(40))
     atendente: Mapped[str | None] = mapped_column(String(60))
+    criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class Documento(Base):
+    """Material de treinamento da IA (catálogo, políticas, manual), dividido em trechos para busca."""
+
+    __tablename__ = "documento"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    titulo: Mapped[str] = mapped_column(String(150))
+    conteudo: Mapped[str] = mapped_column(Text)
+    nome_arquivo: Mapped[str | None] = mapped_column(String(200))
+    ativo: Mapped[bool] = mapped_column(Boolean, default=True)
+    criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+    trechos: Mapped[list["Trecho"]] = relationship(order_by="Trecho.ordem", cascade="all, delete-orphan")
+
+
+class Trecho(Base):
+    __tablename__ = "trecho"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    documento_id: Mapped[int] = mapped_column(ForeignKey("documento.id", ondelete="CASCADE"), index=True)
+    ordem: Mapped[int] = mapped_column(Integer)
+    texto: Mapped[str] = mapped_column(Text)
+    busca = mapped_column(TSVECTOR)
+
+
+class PerguntaPendente(Base):
+    """Pergunta que a IA não soube responder: vira tarefa de treinamento no painel."""
+
+    __tablename__ = "pergunta_pendente"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    texto: Mapped[str] = mapped_column(Text)
+    telefone: Mapped[str] = mapped_column(String(20))
+    resolvida: Mapped[bool] = mapped_column(Boolean, default=False)
     criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True))

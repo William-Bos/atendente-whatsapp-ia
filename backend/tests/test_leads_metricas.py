@@ -25,8 +25,8 @@ def test_metricas(cliente, relogio):
     relogio.avancar(minutes=4)
     cliente.post(f"/api/conversas/{bia.conversa()['id']}/assumir", json={"atendente": "Ana"})
 
-    caio.diz("vende geladeira?")  # IA não soube 2x
-    caio.diz("e fogão?")
+    caio.diz("vende colchão?")  # IA não soube 2x
+    caio.diz("e sofá?")
     relogio.avancar(minutes=2)
     cliente.post(f"/api/conversas/{caio.conversa()['id']}/assumir", json={"atendente": "Bruno"})
 
