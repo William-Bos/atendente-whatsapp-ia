@@ -189,3 +189,10 @@ def test_recomecar_apaga_conversa_e_lead(maria, cliente):
     assert cliente.delete(f"/api/simulador/conversas/{maria.telefone}").status_code == 204
     assert maria.conversa() is None
     assert cliente.get("/api/leads").json() == []
+
+
+def test_nome_curto_dito_na_conversa_nao_apaga_sobrenome_do_perfil(cliente):
+    juliana = Cliente(cliente, "5511988880009", "Juliana Prado")
+    juliana.diz("me chamo Juliana, quero um closet")
+    lead = cliente.get("/api/leads").json()[0]
+    assert (lead["nome"], lead["interesse"]) == ("Juliana Prado", "closet")

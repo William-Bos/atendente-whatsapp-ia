@@ -115,7 +115,7 @@ class Atendimento:
             return
 
         resposta = self.ia.responder(self._contexto(conversa, texto or ""))
-        if resposta.nome:
+        if resposta.nome and not _mesmo_nome(lead.nome, resposta.nome):
             lead.nome = resposta.nome
         if resposta.interesse:
             lead.interesse = resposta.interesse
@@ -274,11 +274,12 @@ class Atendimento:
             return conversa
         lead = self.sessao.scalar(select(Lead).where(Lead.telefone == telefone))
         if lead is None:
-            lead = Lead(telefone=telefone, nome=(nome_perfil or "").strip() or None, status=StatusLead.NOVO)
+            lead = Lead(telefone=telefone, nome=(nome_perfil or "").strip() or None, status=StatusLead.NOVO,
+                        criado_em=self.relogio(), atualizado_em=self.relogio())
             self.sessao.add(lead)
             self.sessao.flush()
         conversa = Conversa(telefone=telefone, lead=lead, lead_id=lead.id, estado=E.BOT,
-                            tentativas_sem_resposta=0, nao_lidas=0)
+                            tentativas_sem_resposta=0, nao_lidas=0, criado_em=self.relogio())
         self.sessao.add(conversa)
         self.sessao.flush()
         return conversa
@@ -412,3 +413,8 @@ class Atendimento:
             })
         self._mensagens_novas.clear()
         self._conversas_alteradas.clear()
+
+
+def _mesmo_nome(atual: str | None, dito: str) -> bool:
+    """'Juliana' dito na conversa não substitui 'Juliana Prado' do perfil, mas 'Ju' -> 'Juliana' sim."""
+    return bool(atual) and atual.lower().startswith(dito.lower())
