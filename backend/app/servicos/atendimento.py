@@ -1,0 +1,414 @@
+"""Regras do atendimento: IA responde, fila de espera e passagem para humano.
+
+Fluxo de uma mensagem do cliente (`receber_do_cliente`):
+
+1. Acha ou cria a conversa e o lead (o telefone é a chave dos dois).
+2. Grava a mensagem do cliente.
+3. Decide quem responde pelo estado da conversa:
+   - BOT: a IA responde. Se o cliente pede atendente, ou a IA não sabe responder
+     duas vezes seguidas, a conversa vai para a FILA.
+   - FILA: ninguém responde o conteúdo; o bot só lembra a posição na fila
+     (no máximo uma vez a cada 5 minutos, para não virar spam).
+   - HUMANO: o bot fica quieto; a mensagem aparece no painel do atendente.
+   - ENCERRADA: a conversa reabre com a IA.
+
+Toda mudança de estado passa por `_mudar_estado`, que valida a transição e
+grava um `EventoConversa`. Os eventos de tempo real só saem depois do commit.
+"""
+
+from collections.abc import Callable
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
+
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from app.config import Configuracoes
+from app.dominio import horario
+from app.dominio.estados import EstadoConversa as E
+from app.dominio.estados import MotivoTransicao as M
+from app.dominio.estados import validar_transicao
+from app.dominio.leads import INTERESSES, StatusLead
+from app.dominio.mensagens import AutorMensagem
+from app.ia.base import ContextoIA, FaqContexto, Intencao, ProvedorIA, TrocaMensagem
+from app.models import Conversa, EventoConversa, Faq, Lead, Mensagem
+from app.schemas import ConversaResumo, MensagemOut
+from app.tempo_real import CentralTempoReal
+from app.whatsapp.mensageiro import MensageiroSimulado, MensageiroWhatsApp
+
+INTERVALO_AVISO_FILA = timedelta(minutes=5)
+
+OPCAO_HUMANO = {"id": "humano", "titulo": "Falar com consultor"}
+OPCAO_MENU = {"id": "menu", "titulo": "Ver ambientes"}
+OPCAO_SAIR_FILA = {"id": "sair_fila", "titulo": "Voltar para a assistente"}
+
+
+class ConversaNaoEncontrada(Exception):
+    pass
+
+
+class OperacaoNaoPermitida(Exception):
+    """Ação válida em tese, mas não no estado atual (ex.: outro atendente já assumiu)."""
+
+
+class Atendimento:
+    def __init__(
+        self,
+        sessao: Session,
+        ia: ProvedorIA,
+        cfg: Configuracoes,
+        relogio: Callable[[], datetime],
+        central: CentralTempoReal,
+        mensageiro: MensageiroWhatsApp | None = None,
+    ):
+        self.sessao = sessao
+        self.ia = ia
+        self.cfg = cfg
+        self.relogio = relogio
+        self.central = central
+        self.mensageiro = mensageiro or MensageiroSimulado(sessao, relogio)
+        self._mensagens_novas: list[Mensagem] = []
+        self._conversas_alteradas: dict[int, Conversa] = {}
+
+    # ------------------------------------------------------------------ cliente
+
+    def receber_do_cliente(
+        self, telefone: str, texto: str | None = None, opcao_id: str | None = None, nome_perfil: str | None = None
+    ) -> list[Mensagem]:
+        conversa = self._obter_ou_criar(telefone, nome_perfil)
+        conversa.nao_lidas += 1
+        texto_cliente = texto.strip() if texto else self._titulo_da_opcao(conversa, opcao_id)
+        self._registrar(self.mensageiro.enviar_texto(conversa, texto_cliente, autor=AutorMensagem.CLIENTE,
+                                                     nome_autor=conversa.lead.nome))
+        inicio = len(self._mensagens_novas)
+
+        if conversa.estado == E.ENCERRADA:
+            self._mudar_estado(conversa, E.BOT, M.CLIENTE_VOLTOU)
+            conversa.tentativas_sem_resposta = 0
+
+        if conversa.estado == E.BOT:
+            self._atender_com_ia(conversa, texto, opcao_id)
+        elif conversa.estado == E.FILA:
+            self._cliente_na_fila(conversa, opcao_id)
+        # HUMANO: o atendente responde pelo painel
+
+        respostas = [m for m in self._mensagens_novas[inicio:] if m.autor == AutorMensagem.BOT]
+        self._confirmar()
+        return respostas
+
+    def _atender_com_ia(self, conversa: Conversa, texto: str | None, opcao_id: str | None) -> None:
+        lead = conversa.lead
+        if opcao_id:
+            if opcao_id == OPCAO_HUMANO["id"]:
+                self._enviar_para_fila(conversa, M.CLIENTE_PEDIU_HUMANO)
+            elif opcao_id.startswith("int_") and opcao_id[4:] in INTERESSES:
+                lead.interesse = opcao_id[4:]
+                self._bot_botoes(
+                    conversa,
+                    f"Boa escolha! Fazemos *{INTERESSES[lead.interesse]}* sob medida, com projeto 3D sem custo. "
+                    "Pode me perguntar sobre prazo, pagamento, garantia ou materiais. "
+                    "Se preferir, já chamo um consultor para marcar a medição.",
+                    [OPCAO_HUMANO],
+                )
+            else:  # "menu" ou opção antiga que não vale mais
+                self._enviar_menu(conversa, saudacao=False)
+            return
+
+        resposta = self.ia.responder(self._contexto(conversa, texto or ""))
+        if resposta.nome:
+            lead.nome = resposta.nome
+        if resposta.interesse:
+            lead.interesse = resposta.interesse
+
+        match resposta.intencao:
+            case Intencao.HUMANO:
+                self._enviar_para_fila(conversa, M.CLIENTE_PEDIU_HUMANO)
+            case Intencao.SAUDACAO:
+                conversa.tentativas_sem_resposta = 0
+                self._enviar_menu(conversa, saudacao=True)
+            case Intencao.NAO_SEI:
+                conversa.tentativas_sem_resposta += 1
+                if conversa.tentativas_sem_resposta >= self.cfg.limite_tentativas_sem_resposta:
+                    self._enviar_para_fila(conversa, M.IA_SEM_RESPOSTA)
+                else:
+                    self._bot_botoes(
+                        conversa,
+                        "Hmm, essa eu não sei responder com certeza 🤔 Pode perguntar de outro jeito? "
+                        "Se preferir, te passo para um consultor.",
+                        [OPCAO_HUMANO, OPCAO_MENU],
+                    )
+            case Intencao.RESPONDER | Intencao.DESPEDIDA:
+                conversa.tentativas_sem_resposta = 0
+                self._registrar(self.mensageiro.enviar_texto(conversa, resposta.texto, origem=resposta.origem))
+
+    def _cliente_na_fila(self, conversa: Conversa, opcao_id: str | None) -> None:
+        if opcao_id == OPCAO_SAIR_FILA["id"]:
+            self._mudar_estado(conversa, E.BOT, M.CLIENTE_SAIU_DA_FILA)
+            conversa.entrou_fila_em = None
+            conversa.motivo_fila = None
+            conversa.tentativas_sem_resposta = 0
+            self._bot_texto(conversa, "Tudo bem! Voltei a te atender por aqui. O que você quer saber? 🙂")
+            return
+
+        ultima_do_bot = self.sessao.scalar(
+            select(func.max(Mensagem.criado_em)).where(
+                Mensagem.conversa_id == conversa.id, Mensagem.autor == AutorMensagem.BOT
+            )
+        )
+        if ultima_do_bot is None or self.relogio() - ultima_do_bot >= INTERVALO_AVISO_FILA:
+            posicao = self.posicao_na_fila(conversa)
+            self._bot_botoes(
+                conversa,
+                f"Recebi sua mensagem e ela já está com o nosso time. Você é o *{posicao}º* da fila. 🙏",
+                [OPCAO_SAIR_FILA],
+            )
+
+    # ---------------------------------------------------------------- atendente
+
+    def assumir(self, conversa_id: int, atendente: str) -> Conversa:
+        conversa = self._buscar(conversa_id, travar=True)
+        if conversa.estado == E.HUMANO:
+            raise OperacaoNaoPermitida(f"{conversa.atendente} já está atendendo esta conversa.")
+        self._mudar_estado(conversa, E.HUMANO, M.ATENDENTE_ASSUMIU, atendente)
+        conversa.atendente = atendente
+        conversa.tentativas_sem_resposta = 0
+        if conversa.lead.status == StatusLead.NOVO:
+            conversa.lead.status = StatusLead.EM_ATENDIMENTO
+        nome = f", {conversa.lead.nome.split()[0]}" if conversa.lead.nome else ""
+        self._registrar(self.mensageiro.enviar_texto(
+            conversa, f"Oi{nome}! Aqui é {atendente}, consultor(a) da {self.cfg.nome_loja}. Já li a conversa, "
+            "vou continuar seu atendimento. 😊",
+            autor=AutorMensagem.ATENDENTE, nome_autor=atendente,
+        ))
+        self._confirmar()
+        return conversa
+
+    def assumir_proxima(self, atendente: str) -> Conversa:
+        """Pega a conversa que está há mais tempo na fila.
+
+        `FOR UPDATE SKIP LOCKED` faz dois atendentes clicando juntos pegarem conversas diferentes.
+        """
+        conversa = self.sessao.scalar(
+            select(Conversa)
+            .where(Conversa.estado == E.FILA)
+            .order_by(Conversa.entrou_fila_em, Conversa.id)
+            .limit(1)
+            .with_for_update(skip_locked=True, of=Conversa)
+        )
+        if conversa is None:
+            raise ConversaNaoEncontrada("A fila está vazia.")
+        return self.assumir(conversa.id, atendente)
+
+    def responder_como_atendente(self, conversa_id: int, atendente: str, texto: str) -> Mensagem:
+        conversa = self._buscar(conversa_id)
+        self._exigir_dono(conversa, atendente)
+        mensagem = self.mensageiro.enviar_texto(conversa, texto.strip(), autor=AutorMensagem.ATENDENTE,
+                                                nome_autor=atendente)
+        self._registrar(mensagem)
+        conversa.nao_lidas = 0
+        self._confirmar()
+        return mensagem
+
+    def devolver_para_ia(self, conversa_id: int, atendente: str) -> Conversa:
+        conversa = self._buscar(conversa_id, travar=True)
+        self._exigir_dono(conversa, atendente)
+        self._mudar_estado(conversa, E.BOT, M.ATENDENTE_DEVOLVEU, atendente)
+        self._limpar_atendimento(conversa)
+        self._bot_texto(
+            conversa,
+            "Voltei! Sou a assistente virtual da loja e sigo por aqui. "
+            "Se precisar de um consultor de novo, é só pedir. 😉",
+        )
+        self._confirmar()
+        return conversa
+
+    def encerrar(self, conversa_id: int, atendente: str) -> Conversa:
+        conversa = self._buscar(conversa_id, travar=True)
+        if conversa.estado == E.HUMANO:
+            self._exigir_dono(conversa, atendente)
+        self._mudar_estado(conversa, E.ENCERRADA, M.ENCERRADA_PELO_ATENDENTE, atendente)
+        self._limpar_atendimento(conversa)
+        self._bot_texto(conversa, "Atendimento encerrado. Obrigado pelo contato! Se precisar, é só mandar um oi. 👋")
+        self._confirmar()
+        return conversa
+
+    def marcar_como_lida(self, conversa_id: int) -> Conversa:
+        conversa = self._buscar(conversa_id)
+        conversa.nao_lidas = 0
+        self._conversas_alteradas[conversa.id] = conversa
+        self._confirmar()
+        return conversa
+
+    # ------------------------------------------------------------------ consultas
+
+    def posicao_na_fila(self, conversa: Conversa) -> int | None:
+        if conversa.estado != E.FILA or conversa.entrou_fila_em is None:
+            return None
+        na_frente = self.sessao.scalar(
+            select(func.count()).select_from(Conversa).where(
+                Conversa.estado == E.FILA,
+                (Conversa.entrou_fila_em < conversa.entrou_fila_em)
+                | ((Conversa.entrou_fila_em == conversa.entrou_fila_em) & (Conversa.id < conversa.id)),
+            )
+        )
+        return (na_frente or 0) + 1
+
+    def resumo(self, conversa: Conversa) -> ConversaResumo:
+        ultima = self.sessao.scalar(
+            select(Mensagem.texto).where(Mensagem.conversa_id == conversa.id).order_by(Mensagem.id.desc()).limit(1)
+        )
+        resumo = ConversaResumo.model_validate(conversa)
+        resumo.posicao_fila = self.posicao_na_fila(conversa)
+        resumo.ultima_mensagem = ultima
+        return resumo
+
+    # ------------------------------------------------------------------ internos
+
+    def _obter_ou_criar(self, telefone: str, nome_perfil: str | None) -> Conversa:
+        conversa = self.sessao.scalar(
+            select(Conversa).where(Conversa.telefone == telefone).with_for_update(of=Conversa)
+        )
+        if conversa:
+            if nome_perfil and not conversa.lead.nome:
+                conversa.lead.nome = nome_perfil.strip()
+            return conversa
+        lead = self.sessao.scalar(select(Lead).where(Lead.telefone == telefone))
+        if lead is None:
+            lead = Lead(telefone=telefone, nome=(nome_perfil or "").strip() or None, status=StatusLead.NOVO)
+            self.sessao.add(lead)
+            self.sessao.flush()
+        conversa = Conversa(telefone=telefone, lead=lead, lead_id=lead.id, estado=E.BOT,
+                            tentativas_sem_resposta=0, nao_lidas=0)
+        self.sessao.add(conversa)
+        self.sessao.flush()
+        return conversa
+
+    def _buscar(self, conversa_id: int, travar: bool = False) -> Conversa:
+        consulta = select(Conversa).where(Conversa.id == conversa_id)
+        if travar:
+            consulta = consulta.with_for_update(of=Conversa)
+        conversa = self.sessao.scalar(consulta)
+        if conversa is None:
+            raise ConversaNaoEncontrada(f"Conversa {conversa_id} não encontrada.")
+        return conversa
+
+    def _exigir_dono(self, conversa: Conversa, atendente: str) -> None:
+        if conversa.estado != E.HUMANO:
+            raise OperacaoNaoPermitida("Assuma a conversa antes de responder.")
+        if conversa.atendente != atendente:
+            raise OperacaoNaoPermitida(f"Esta conversa está com {conversa.atendente}.")
+
+    def _mudar_estado(self, conversa: Conversa, para: E, motivo: M, atendente: str | None = None) -> None:
+        de = E(conversa.estado)
+        validar_transicao(de, para, motivo)
+        conversa.estado = para
+        self.sessao.add(EventoConversa(conversa_id=conversa.id, de=de, para=para, motivo=motivo,
+                                       atendente=atendente, criado_em=self.relogio()))
+        self._conversas_alteradas[conversa.id] = conversa
+
+    def _enviar_para_fila(self, conversa: Conversa, motivo: M) -> None:
+        self._mudar_estado(conversa, E.FILA, motivo)
+        conversa.entrou_fila_em = self.relogio()
+        conversa.motivo_fila = motivo
+        self.sessao.flush()
+        posicao = self.posicao_na_fila(conversa)
+
+        if motivo == M.IA_SEM_RESPOSTA:
+            inicio = "Não quero te passar informação errada, então vou chamar um consultor da loja."
+        else:
+            inicio = "Claro! Vou te passar para um dos nossos consultores."
+
+        agora_local = self.relogio().astimezone(ZoneInfo(self.cfg.fuso_horario))
+        if horario.esta_aberto(agora_local):
+            fim = f"Você é o *{posicao}º* da fila e logo alguém te responde por aqui."
+        else:
+            fim = (
+                f"Nosso time atende {horario.DESCRICAO}. Sua mensagem ficou registrada e a gente te "
+                f"responde {horario.descrever_abertura(agora_local)}."
+            )
+        self._bot_botoes(conversa, f"{inicio} {fim}", [OPCAO_SAIR_FILA])
+
+    def _enviar_menu(self, conversa: Conversa, saudacao: bool) -> None:
+        nome = conversa.lead.nome
+        if saudacao:
+            ola = f"Olá, {nome.split()[0]}! " if nome else "Olá! "
+            texto = (
+                f"{ola}Sou a assistente virtual da *{self.cfg.nome_loja}* 🛋️\n"
+                "Tiro dúvidas sobre prazos, pagamento, garantia e como funciona o projeto. "
+                "Qual ambiente você quer planejar?"
+            )
+        else:
+            texto = "Qual ambiente você quer planejar?"
+        opcoes = [{"id": f"int_{codigo}", "titulo": rotulo} for codigo, rotulo in INTERESSES.items()]
+        opcoes.append({**OPCAO_HUMANO, "descricao": "Atendimento com uma pessoa da loja"})
+        self._registrar(self.mensageiro.enviar_lista(conversa, texto, opcoes))
+
+    def _contexto(self, conversa: Conversa, texto: str) -> ContextoIA:
+        faqs = self.sessao.scalars(select(Faq).where(Faq.ativo.is_(True)).order_by(Faq.id)).all()
+        anteriores = self.sessao.scalars(
+            select(Mensagem)
+            .where(Mensagem.conversa_id == conversa.id, Mensagem.autor.in_([AutorMensagem.CLIENTE, AutorMensagem.BOT]))
+            .order_by(Mensagem.id.desc())
+            .limit(9)
+        ).all()
+        historico = [
+            TrocaMensagem("cliente" if m.autor == AutorMensagem.CLIENTE else "loja", m.texto)
+            for m in reversed(anteriores[1:])  # a primeira é a mensagem atual
+        ]
+        return ContextoIA(
+            nome_loja=self.cfg.nome_loja,
+            mensagem=texto,
+            faqs=[FaqContexto(f.id, f.pergunta, f.resposta, f.palavras_chave) for f in faqs],
+            interesses=INTERESSES,
+            historico=historico,
+            nome_cliente=conversa.lead.nome,
+        )
+
+    def _titulo_da_opcao(self, conversa: Conversa, opcao_id: str | None) -> str:
+        """O cliente tocou num botão: guarda o título que ele viu, como o WhatsApp faz."""
+        ultimas = self.sessao.scalars(
+            select(Mensagem).where(Mensagem.conversa_id == conversa.id, Mensagem.opcoes.is_not(None))
+            .order_by(Mensagem.id.desc()).limit(5)
+        ).all()
+        for mensagem in ultimas:
+            for opcao in mensagem.opcoes or []:
+                if opcao["id"] == opcao_id:
+                    return opcao["titulo"]
+        return opcao_id or ""
+
+    def _limpar_atendimento(self, conversa: Conversa) -> None:
+        conversa.atendente = None
+        conversa.entrou_fila_em = None
+        conversa.motivo_fila = None
+        conversa.tentativas_sem_resposta = 0
+        conversa.nao_lidas = 0
+
+    def _bot_texto(self, conversa: Conversa, texto: str) -> None:
+        self._registrar(self.mensageiro.enviar_texto(conversa, texto, origem="regra"))
+
+    def _bot_botoes(self, conversa: Conversa, texto: str, opcoes: list[dict]) -> None:
+        self._registrar(self.mensageiro.enviar_botoes(conversa, texto, opcoes))
+
+    def _registrar(self, mensagem: Mensagem) -> None:
+        self._mensagens_novas.append(mensagem)
+        conversa = self.sessao.get(Conversa, mensagem.conversa_id)
+        if conversa is not None:
+            self._conversas_alteradas[conversa.id] = conversa
+
+    def _confirmar(self) -> None:
+        """Commit e, só depois, avisa painel e simulador (nunca publica algo que deu rollback)."""
+        self.sessao.commit()
+        for mensagem in self._mensagens_novas:
+            conversa = self._conversas_alteradas.get(mensagem.conversa_id)
+            self.central.publicar({
+                "tipo": "mensagem",
+                "telefone": conversa.telefone if conversa else None,
+                "mensagem": MensagemOut.model_validate(mensagem).model_dump(mode="json", by_alias=True),
+            })
+        for conversa in self._conversas_alteradas.values():
+            self.central.publicar({
+                "tipo": "conversa",
+                "conversa": self.resumo(conversa).model_dump(mode="json", by_alias=True),
+            })
+        self._mensagens_novas.clear()
+        self._conversas_alteradas.clear()

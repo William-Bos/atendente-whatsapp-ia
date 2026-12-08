@@ -1,0 +1,61 @@
+"""Contrato entre o atendimento e o provedor de IA.
+
+O atendimento não sabe se quem responde é a Groq ou o simulador: ele manda o
+contexto e recebe uma `RespostaIA` já estruturada (intenção + texto + dados do lead).
+"""
+
+from dataclasses import dataclass, field
+from enum import StrEnum
+from typing import Protocol
+
+
+class Intencao(StrEnum):
+    SAUDACAO = "saudacao"
+    RESPONDER = "responder"  # a IA sabe a resposta (veio da base de conhecimento)
+    HUMANO = "humano"  # o cliente quer falar com uma pessoa
+    NAO_SEI = "nao_sei"  # a pergunta não está na base de conhecimento
+    DESPEDIDA = "despedida"
+
+
+@dataclass(frozen=True)
+class FaqContexto:
+    id: int
+    pergunta: str
+    resposta: str
+    palavras_chave: list[str]
+
+
+@dataclass(frozen=True)
+class TrocaMensagem:
+    autor: str  # "cliente" ou "loja"
+    texto: str
+
+
+@dataclass(frozen=True)
+class ContextoIA:
+    nome_loja: str
+    mensagem: str
+    faqs: list[FaqContexto]
+    interesses: dict[str, str]
+    historico: list[TrocaMensagem] = field(default_factory=list)
+    nome_cliente: str | None = None
+
+
+@dataclass(frozen=True)
+class RespostaIA:
+    intencao: Intencao
+    texto: str
+    faq_id: int | None = None
+    interesse: str | None = None  # código de INTERESSES
+    nome: str | None = None
+    origem: str = "simulado"
+
+
+class ErroProvedorIA(Exception):
+    """Falha ao falar com o provedor (rede, timeout, resposta fora do formato)."""
+
+
+class ProvedorIA(Protocol):
+    nome: str
+
+    def responder(self, contexto: ContextoIA) -> RespostaIA: ...

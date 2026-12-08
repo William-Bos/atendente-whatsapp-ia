@@ -1,0 +1,106 @@
+from datetime import datetime
+
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic.alias_generators import to_camel
+
+
+class Esquema(BaseModel):
+    """Base com JSON em camelCase para o frontend e leitura direta dos modelos ORM."""
+
+    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True, from_attributes=True)
+
+
+class Opcao(Esquema):
+    id: str
+    titulo: str
+    descricao: str | None = None
+
+
+class MensagemOut(Esquema):
+    id: int
+    conversa_id: int
+    autor: str
+    nome_autor: str | None
+    tipo: str
+    texto: str
+    opcoes: list[Opcao] | None
+    origem_resposta: str | None
+    criado_em: datetime
+
+
+class LeadOut(Esquema):
+    id: int
+    telefone: str
+    nome: str | None
+    interesse: str | None
+    status: str
+    observacao: str | None
+    criado_em: datetime
+    atualizado_em: datetime
+
+
+class ConversaResumo(Esquema):
+    id: int
+    telefone: str
+    estado: str
+    atendente: str | None
+    motivo_fila: str | None
+    entrou_fila_em: datetime | None
+    nao_lidas: int
+    ultima_mensagem_em: datetime | None
+    posicao_fila: int | None = None
+    ultima_mensagem: str | None = None
+    lead: LeadOut
+
+
+class EventoOut(Esquema):
+    id: int
+    de: str
+    para: str
+    motivo: str
+    atendente: str | None
+    criado_em: datetime
+
+
+class ConversaDetalhe(ConversaResumo):
+    mensagens: list[MensagemOut]
+    eventos: list[EventoOut]
+
+
+class MensagemClienteIn(Esquema):
+    telefone: str = Field(pattern=r"^\d{10,15}$", examples=["5511988887777"])
+    nome: str | None = Field(default=None, max_length=120)
+    texto: str | None = Field(default=None, max_length=2000)
+    opcao_id: str | None = Field(default=None, max_length=60)
+
+    @model_validator(mode="after")
+    def texto_ou_opcao(self):
+        if not (self.texto and self.texto.strip()) and not self.opcao_id:
+            raise ValueError("Mande 'texto' ou 'opcaoId'.")
+        return self
+
+
+class AtendenteIn(Esquema):
+    atendente: str = Field(min_length=1, max_length=60)
+
+
+class MensagemAtendenteIn(AtendenteIn):
+    texto: str = Field(min_length=1, max_length=2000)
+
+
+class LeadAtualizacao(Esquema):
+    nome: str | None = Field(default=None, max_length=120)
+    interesse: str | None = None
+    status: str | None = None
+    observacao: str | None = Field(default=None, max_length=2000)
+
+
+class FaqIn(Esquema):
+    pergunta: str = Field(min_length=3, max_length=200)
+    resposta: str = Field(min_length=3, max_length=2000)
+    palavras_chave: list[str] = Field(default_factory=list, max_length=30)
+    ativo: bool = True
+
+
+class FaqOut(FaqIn):
+    id: int
