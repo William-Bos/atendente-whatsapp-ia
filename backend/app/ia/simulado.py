@@ -62,7 +62,8 @@ class ProvedorSimulado:
 
         if trecho is not None:
             return RespostaIA(Intencao.RESPONDER, resumir_trecho(trecho.texto, contexto.mensagem),
-                              interesse=interesse, nome=nome, fontes=(trecho.documento,))
+                              interesse=interesse, nome=nome, fontes=(trecho.documento,),
+                              documento_ids=(trecho.documento_id,) if trecho.documento_id else ())
 
         if nome and not interesse:
             primeiro = nome.split()[0].capitalize()

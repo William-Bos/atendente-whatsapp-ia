@@ -17,6 +17,8 @@ def config(cfg: ConfigDep):
         "nomeLoja": cfg.nome_loja,
         "provedorIa": obter_ia().nome,
         "modeloIa": cfg.groq_modelo if obter_ia().nome == "groq" else None,
+        "modeloSimples": cfg.groq_modelo_simples if obter_ia().nome == "groq" else None,
+        "modelosProva": ["simulado", *(cfg.groq_modelos_prova if cfg.groq_api_key else [])],
         "atendentes": cfg.atendentes,
         "interesses": INTERESSES,
         "statusLead": [s.value for s in StatusLead],

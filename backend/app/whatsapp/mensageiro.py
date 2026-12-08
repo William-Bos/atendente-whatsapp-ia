@@ -19,7 +19,8 @@ from app.models import Conversa, Mensagem
 class MensageiroWhatsApp(Protocol):
     def enviar_texto(self, conversa: Conversa, texto: str, *, autor: AutorMensagem = ...,
                      nome_autor: str | None = None, origem: str | None = None,
-                     fontes: list[str] | None = None) -> Mensagem: ...
+                     fontes: list[str] | None = None, referencias: dict | None = None,
+                     modelo: str | None = None, memoria_id: int | None = None) -> Mensagem: ...
 
     def enviar_botoes(self, conversa: Conversa, texto: str, opcoes: list[dict]) -> Mensagem: ...
 
@@ -38,9 +39,11 @@ class MensageiroSimulado:
         self.sessao.flush()
         return mensagem
 
-    def enviar_texto(self, conversa, texto, *, autor=AutorMensagem.BOT, nome_autor=None, origem=None, fontes=None):
+    def enviar_texto(self, conversa, texto, *, autor=AutorMensagem.BOT, nome_autor=None, origem=None, fontes=None,
+                     referencias=None, modelo=None, memoria_id=None):
         return self._gravar(conversa, autor=autor, nome_autor=nome_autor, tipo="texto", texto=texto,
-                            origem_resposta=origem, fontes=fontes)
+                            origem_resposta=origem, fontes=fontes, referencias=referencias, modelo=modelo,
+                            memoria_id=memoria_id)
 
     def enviar_botoes(self, conversa, texto, opcoes):
         if not 1 <= len(opcoes) <= 3:

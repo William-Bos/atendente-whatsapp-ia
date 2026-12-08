@@ -66,6 +66,10 @@ class Mensagem(Base):
     opcoes: Mapped[list[dict] | None] = mapped_column(JSON)
     origem_resposta: Mapped[str | None] = mapped_column(String(20))  # groq | simulado | regra
     fontes: Mapped[list[str] | None] = mapped_column(JSON)  # títulos usados pela IA para responder
+    referencias: Mapped[dict | None] = mapped_column(JSON)  # {"faqId": 1, "documentoIds": [2]}
+    modelo: Mapped[str | None] = mapped_column(String(60))  # modelo da Groq que respondeu
+    memoria_id: Mapped[int | None] = mapped_column(Integer)  # resposta reaproveitada da memória
+    avaliacao: Mapped[str | None] = mapped_column(String(10))  # CERTA | ERRADA
     criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
@@ -116,5 +120,42 @@ class PerguntaPendente(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     texto: Mapped[str] = mapped_column(Text)
     telefone: Mapped[str] = mapped_column(String(20))
+    motivo: Mapped[str] = mapped_column(String(20), default="SEM_RESPOSTA")  # ou RESPOSTA_ERRADA
+    resposta_errada: Mapped[str | None] = mapped_column(Text)
     resolvida: Mapped[bool] = mapped_column(Boolean, default=False)
     criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class MemoriaResposta(Base):
+    """Resposta aprovada por uma pessoa. Pergunta parecida reaproveita a resposta sem chamar a IA.
+
+    Fica ligada às fontes (pergunta frequente e documentos): se a fonte muda, a memória vence.
+    """
+
+    __tablename__ = "memoria_resposta"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    pergunta: Mapped[str] = mapped_column(Text)
+    chave: Mapped[str] = mapped_column(Text)  # palavras importantes da pergunta, para comparar
+    resposta: Mapped[str] = mapped_column(Text)
+    fontes: Mapped[list[str]] = mapped_column(JSON, default=list)
+    faq_id: Mapped[int | None] = mapped_column(Integer)
+    documento_ids: Mapped[list[int]] = mapped_column(JSON, default=list)
+    origem: Mapped[str] = mapped_column(String(20))  # aprovada (resposta da IA) | corrigida (escrita por humano)
+    modelo: Mapped[str | None] = mapped_column(String(60))
+    aprovada_por: Mapped[str | None] = mapped_column(String(60))
+    usos: Mapped[int] = mapped_column(Integer, default=0)
+    ativa: Mapped[bool] = mapped_column(Boolean, default=True)
+    motivo_inativa: Mapped[str | None] = mapped_column(String(120))
+    criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    usada_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class RodadaProva(Base):
+    """Resultado de uma prova de qualidade: as perguntas da memória respondidas por cada modelo."""
+
+    __tablename__ = "rodada_prova"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    resultado: Mapped[dict] = mapped_column(JSON)

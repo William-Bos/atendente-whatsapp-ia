@@ -6,21 +6,26 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from sqlalchemy import func, select
 
 from app.config import obter_configuracoes
-from app.dependencias import SessaoDep, obter_ia
+from app.dependencias import RelogioDep, SessaoDep, obter_ia
 from app.dominio.leads import INTERESSES
 from app.ia.base import ContextoIA, FaqContexto, Intencao, ProvedorIA, TrechoContexto
-from app.models import Documento, Faq, PerguntaPendente, Trecho
+from app.models import Documento, Faq, MemoriaResposta, PerguntaPendente, Trecho
 from app.schemas import (
+    AvaliarTesteIn,
     DocumentoAtualizacao,
     DocumentoDetalhe,
     DocumentoIn,
     DocumentoResumo,
+    EnsinarIn,
+    MemoriaAtualizacao,
+    MemoriaOut,
     PerguntaPendenteOut,
     TesteIn,
     TesteOut,
     TrechoEncontradoOut,
     TrechoOut,
 )
+from app.servicos import memoria
 from app.servicos.conhecimento import ArquivoInvalido, buscar_trechos, extrair_texto, indexar_documento
 
 rotas = APIRouter(prefix="/api/treinamento", tags=["treinamento da IA"])
@@ -102,44 +107,86 @@ def atualizar_documento(documento_id: int, corpo: DocumentoAtualizacao, sessao: 
         setattr(documento, campo, valor.strip() if isinstance(valor, str) else valor)
     if "titulo" in dados or "conteudo" in dados:
         indexar_documento(sessao, documento)
+    if "conteudo" in dados or dados.get("ativo") is False:
+        motivo = f"Documento alterado: {documento.titulo}"
+        memoria.invalidar_por_fonte(sessao, documento_id=documento.id, motivo=motivo)
     sessao.commit()
     return _detalhe(sessao, documento)
 
 
 @rotas.delete("/documentos/{documento_id}", status_code=204)
 def remover_documento(documento_id: int, sessao: SessaoDep):
-    sessao.delete(_buscar(sessao, documento_id))
+    documento = _buscar(sessao, documento_id)
+    memoria.invalidar_por_fonte(sessao, documento_id=documento.id, motivo=f"Documento removido: {documento.titulo}")
+    sessao.delete(documento)
     sessao.commit()
 
 
 @rotas.post("/testar", response_model=TesteOut)
 def testar(corpo: TesteIn, sessao: SessaoDep, ia: Annotated[ProvedorIA, Depends(obter_ia)]):
-    """Pergunta de teste: mostra o que a IA responderia e quais trechos a busca encontrou."""
+    """Pergunta de teste: mostra o que o bot responderia, de onde veio e quais trechos a busca achou."""
     trechos = buscar_trechos(sessao, corpo.pergunta)
+    trechos_out = [
+        TrechoEncontradoOut(id=t.id, documento=t.documento, texto=t.texto, relevancia=t.relevancia,
+                            cobertura=round(t.cobertura, 2))
+        for t in trechos
+    ]
+    lembrada = memoria.buscar(sessao, corpo.pergunta)
+    if lembrada is not None:
+        m = lembrada.memoria
+        return TesteOut(intencao="responder", resposta=m.resposta, origem="memoria", fontes=m.fontes,
+                        faq_id=m.faq_id, documento_ids=m.documento_ids, modelo=m.modelo, memoria_id=m.id,
+                        similaridade_memoria=lembrada.similaridade, trechos=trechos_out)
     faqs = sessao.scalars(select(Faq).where(Faq.ativo.is_(True)).order_by(Faq.id)).all()
     resposta = ia.responder(ContextoIA(
         nome_loja=obter_configuracoes().nome_loja,
         mensagem=corpo.pergunta,
         faqs=[FaqContexto(f.id, f.pergunta, f.resposta, f.palavras_chave) for f in faqs],
         interesses=INTERESSES,
-        trechos=[TrechoContexto(t.id, t.documento, t.texto, t.cobertura, t.termos_encontrados) for t in trechos],
+        trechos=[
+            TrechoContexto(t.id, t.documento, t.texto, t.cobertura, t.termos_encontrados, t.documento_id)
+            for t in trechos
+        ],
     ))
     texto = resposta.texto or {
         Intencao.SAUDACAO: "(cumprimento: o bot mostra o menu de ambientes)",
         Intencao.HUMANO: "(pedido de atendente: a conversa vai para a fila)",
         Intencao.NAO_SEI: "(a IA não sabe: pede para reformular e, na 2ª vez, chama um consultor)",
     }.get(resposta.intencao, "")
+    rota = getattr(ia, "ultima_rota", None)
     return TesteOut(
         intencao=resposta.intencao,
         resposta=texto,
         origem=resposta.origem,
         fontes=list(resposta.fontes),
-        trechos=[
-            TrechoEncontradoOut(id=t.id, documento=t.documento, texto=t.texto, relevancia=t.relevancia,
-                                cobertura=round(t.cobertura, 2))
-            for t in trechos
-        ],
+        faq_id=resposta.faq_id,
+        documento_ids=list(resposta.documento_ids),
+        modelo=resposta.modelo,
+        rota=("simples" if rota.simples else "difícil") if rota else None,
+        trechos=trechos_out,
     )
+
+
+@rotas.post("/avaliar", status_code=201)
+def avaliar_teste(corpo: AvaliarTesteIn, sessao: SessaoDep, relogio: RelogioDep):
+    """Certo/errado numa resposta da tela de teste. Certa (ou corrigida) vira memória."""
+    if corpo.avaliacao == "ERRADA" and not (corpo.correcao and corpo.correcao.strip()):
+        sessao.add(PerguntaPendente(texto=corpo.pergunta, telefone="teste", motivo="RESPOSTA_ERRADA",
+                                    resposta_errada=corpo.resposta, criado_em=relogio()))
+        sessao.commit()
+        return {"resultado": "pendencia"}
+    certa = corpo.avaliacao == "CERTA"
+    try:
+        nova = memoria.aprovar(
+            sessao, relogio, pergunta=corpo.pergunta, resposta=corpo.resposta if certa else corpo.correcao,
+            origem="aprovada" if certa else "corrigida", fontes=corpo.fontes if certa else [],
+            faq_id=corpo.faq_id if certa else None, documento_ids=corpo.documento_ids if certa else [],
+            modelo=corpo.modelo, aprovada_por="Base de conhecimento",
+        )
+    except ValueError as erro:
+        raise HTTPException(422, str(erro)) from erro
+    sessao.commit()
+    return {"resultado": "memoria", "memoriaId": nova.id}
 
 
 @rotas.get("/pendentes", response_model=list[PerguntaPendenteOut])
@@ -147,6 +194,54 @@ def perguntas_pendentes(sessao: SessaoDep):
     return sessao.scalars(
         select(PerguntaPendente).where(PerguntaPendente.resolvida.is_(False)).order_by(PerguntaPendente.id.desc())
     ).all()
+
+
+@rotas.post("/pendentes/{pendente_id}/ensinar", status_code=201)
+def ensinar(pendente_id: int, corpo: EnsinarIn, sessao: SessaoDep, relogio: RelogioDep):
+    """Escreve a resposta certa para uma pendência: ela vira memória e a pendência sai da lista."""
+    pendente = sessao.get(PerguntaPendente, pendente_id)
+    if pendente is None:
+        raise HTTPException(404, "Pergunta não encontrada.")
+    try:
+        nova = memoria.aprovar(sessao, relogio, pergunta=corpo.pergunta or pendente.texto, resposta=corpo.resposta,
+                               origem="corrigida", aprovada_por="Base de conhecimento")
+    except ValueError as erro:
+        raise HTTPException(422, str(erro)) from erro
+    pendente.resolvida = True
+    sessao.commit()
+    return {"memoriaId": nova.id}
+
+
+@rotas.get("/memoria", response_model=list[MemoriaOut])
+def listar_memoria(sessao: SessaoDep):
+    return sessao.scalars(
+        select(MemoriaResposta).order_by(MemoriaResposta.ativa.desc(), MemoriaResposta.usos.desc(),
+                                         MemoriaResposta.id.desc())
+    ).all()
+
+
+@rotas.patch("/memoria/{memoria_id}", response_model=MemoriaOut)
+def atualizar_memoria(memoria_id: int, corpo: MemoriaAtualizacao, sessao: SessaoDep):
+    lembrada = sessao.get(MemoriaResposta, memoria_id)
+    if lembrada is None:
+        raise HTTPException(404, "Memória não encontrada.")
+    if corpo.resposta is not None:
+        lembrada.resposta = corpo.resposta.strip()
+        lembrada.origem = "corrigida"
+    if corpo.ativa is not None:
+        lembrada.ativa = corpo.ativa
+        lembrada.motivo_inativa = None if corpo.ativa else "Desativada na base de conhecimento"
+    sessao.commit()
+    return lembrada
+
+
+@rotas.delete("/memoria/{memoria_id}", status_code=204)
+def remover_memoria(memoria_id: int, sessao: SessaoDep):
+    lembrada = sessao.get(MemoriaResposta, memoria_id)
+    if lembrada is None:
+        raise HTTPException(404, "Memória não encontrada.")
+    sessao.delete(lembrada)
+    sessao.commit()
 
 
 @rotas.post("/pendentes/{pendente_id}/resolver", status_code=204)

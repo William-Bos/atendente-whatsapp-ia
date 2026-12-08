@@ -31,8 +31,9 @@ from app.dominio.estados import validar_transicao
 from app.dominio.leads import INTERESSES, StatusLead
 from app.dominio.mensagens import AutorMensagem
 from app.ia.base import ContextoIA, FaqContexto, Intencao, ProvedorIA, TrechoContexto, TrocaMensagem
-from app.models import Conversa, EventoConversa, Faq, Lead, Mensagem, PerguntaPendente
+from app.models import Conversa, EventoConversa, Faq, Lead, MemoriaResposta, Mensagem, PerguntaPendente
 from app.schemas import ConversaResumo, MensagemOut
+from app.servicos import memoria
 from app.servicos.conhecimento import buscar_trechos
 from app.tempo_real import CentralTempoReal
 from app.whatsapp.mensageiro import MensageiroSimulado, MensageiroWhatsApp
@@ -115,6 +116,18 @@ class Atendimento:
                 self._enviar_menu(conversa, saudacao=False)
             return
 
+        lembrada = memoria.buscar(self.sessao, texto or "")
+        if lembrada is not None:
+            # Pergunta parecida já teve resposta aprovada: responde sem chamar a IA
+            memoria.usar(lembrada.memoria, self.relogio())
+            conversa.tentativas_sem_resposta = 0
+            self._registrar(self.mensageiro.enviar_texto(
+                conversa, lembrada.memoria.resposta, origem="memoria", fontes=lembrada.memoria.fontes or None,
+                referencias={"faqId": lembrada.memoria.faq_id, "documentoIds": lembrada.memoria.documento_ids},
+                memoria_id=lembrada.memoria.id,
+            ))
+            return
+
         resposta = self.ia.responder(self._contexto(conversa, texto or ""))
         if resposta.nome and not _mesmo_nome(lead.nome, resposta.nome):
             lead.nome = resposta.nome
@@ -143,8 +156,11 @@ class Atendimento:
                     )
             case Intencao.RESPONDER | Intencao.DESPEDIDA:
                 conversa.tentativas_sem_resposta = 0
-                self._registrar(self.mensageiro.enviar_texto(conversa, resposta.texto, origem=resposta.origem,
-                                                             fontes=list(resposta.fontes) or None))
+                self._registrar(self.mensageiro.enviar_texto(
+                    conversa, resposta.texto, origem=resposta.origem, fontes=list(resposta.fontes) or None,
+                    referencias={"faqId": resposta.faq_id, "documentoIds": list(resposta.documento_ids)},
+                    modelo=resposta.modelo,
+                ))
 
     def _cliente_na_fila(self, conversa: Conversa, opcao_id: str | None) -> None:
         if opcao_id == OPCAO_SAIR_FILA["id"]:
@@ -236,6 +252,50 @@ class Atendimento:
         self._bot_texto(conversa, "Atendimento encerrado. Obrigado pelo contato! Se precisar, é só mandar um oi. 👋")
         self._confirmar()
         return conversa
+
+    def avaliar_resposta(self, mensagem_id: int, avaliacao: str, quem: str | None = None,
+                         correcao: str | None = None) -> Mensagem:
+        """Certo/errado numa resposta da IA.
+
+        CERTA: vira memória. ERRADA com correção: a correção vira memória. ERRADA sem
+        correção: vira pendência na base de conhecimento para alguém ensinar.
+        """
+        mensagem = self.sessao.get(Mensagem, mensagem_id)
+        if mensagem is None:
+            raise ConversaNaoEncontrada(f"Mensagem {mensagem_id} não encontrada.")
+        if mensagem.autor != AutorMensagem.BOT or mensagem.origem_resposta not in ("groq", "simulado", "memoria"):
+            raise OperacaoNaoPermitida("Só dá para avaliar respostas escritas pela IA.")
+        pergunta = self.sessao.scalar(
+            select(Mensagem.texto).where(
+                Mensagem.conversa_id == mensagem.conversa_id, Mensagem.autor == AutorMensagem.CLIENTE,
+                Mensagem.id < mensagem.id,
+            ).order_by(Mensagem.id.desc()).limit(1)
+        ) or ""
+        referencias = mensagem.referencias or {}
+        mensagem.avaliacao = avaliacao
+
+        if avaliacao == "CERTA" or (correcao and correcao.strip()):
+            certa = avaliacao == "CERTA"
+            memoria.aprovar(
+                self.sessao, self.relogio, pergunta=pergunta,
+                resposta=mensagem.texto if certa else correcao,
+                origem="aprovada" if certa else "corrigida",
+                fontes=(mensagem.fontes or []) if certa else [],
+                faq_id=referencias.get("faqId") if certa else None,
+                documento_ids=(referencias.get("documentoIds") or []) if certa else [],
+                modelo=mensagem.modelo, aprovada_por=quem,
+            )
+        else:
+            conversa = self.sessao.get(Conversa, mensagem.conversa_id)
+            self.sessao.add(PerguntaPendente(texto=pergunta, telefone=conversa.telefone, motivo="RESPOSTA_ERRADA",
+                                             resposta_errada=mensagem.texto, criado_em=self.relogio()))
+            if mensagem.memoria_id:  # a memória deu resposta errada: tira de circulação
+                lembrada = self.sessao.get(MemoriaResposta, mensagem.memoria_id)
+                if lembrada and lembrada.ativa:
+                    lembrada.ativa = False
+                    lembrada.motivo_inativa = "Marcada como errada no atendimento"
+        self.sessao.commit()
+        return mensagem
 
     def marcar_como_lida(self, conversa_id: int) -> Conversa:
         conversa = self._buscar(conversa_id)
@@ -369,7 +429,7 @@ class Atendimento:
             historico=historico,
             nome_cliente=conversa.lead.nome,
             trechos=[
-                TrechoContexto(t.id, t.documento, t.texto, t.cobertura, t.termos_encontrados)
+                TrechoContexto(t.id, t.documento, t.texto, t.cobertura, t.termos_encontrados, t.documento_id)
                 for t in buscar_trechos(self.sessao, texto)
             ],
         )

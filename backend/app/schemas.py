@@ -1,4 +1,5 @@
 from datetime import datetime
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from pydantic.alias_generators import to_camel
@@ -26,6 +27,9 @@ class MensagemOut(Esquema):
     opcoes: list[Opcao] | None
     origem_resposta: str | None
     fontes: list[str] | None = None
+    modelo: str | None = None
+    memoria_id: int | None = None
+    avaliacao: str | None = None
     criado_em: datetime
 
 
@@ -157,6 +161,12 @@ class TesteOut(Esquema):
     resposta: str
     origem: str
     fontes: list[str]
+    faq_id: int | None = None
+    documento_ids: list[int] = []
+    modelo: str | None = None
+    memoria_id: int | None = None
+    similaridade_memoria: float | None = None
+    rota: str | None = None
     trechos: list[TrechoEncontradoOut]
 
 
@@ -164,4 +174,48 @@ class PerguntaPendenteOut(Esquema):
     id: int
     texto: str
     telefone: str
+    motivo: str
+    resposta_errada: str | None
     criado_em: datetime
+
+
+class AvaliacaoIn(Esquema):
+    avaliacao: Literal["CERTA", "ERRADA"]
+    atendente: str | None = Field(default=None, max_length=60)
+    correcao: str | None = Field(default=None, max_length=2000)
+
+
+class EnsinarIn(Esquema):
+    resposta: str = Field(min_length=3, max_length=2000)
+    pergunta: str | None = Field(default=None, min_length=2, max_length=500)
+
+
+class AvaliarTesteIn(Esquema):
+    pergunta: str = Field(min_length=2, max_length=500)
+    resposta: str = Field(min_length=1, max_length=2000)
+    avaliacao: Literal["CERTA", "ERRADA"]
+    correcao: str | None = Field(default=None, max_length=2000)
+    fontes: list[str] = Field(default_factory=list)
+    faq_id: int | None = None
+    documento_ids: list[int] = Field(default_factory=list)
+    modelo: str | None = None
+
+
+class MemoriaOut(Esquema):
+    id: int
+    pergunta: str
+    resposta: str
+    fontes: list[str]
+    origem: str
+    modelo: str | None
+    aprovada_por: str | None
+    usos: int
+    ativa: bool
+    motivo_inativa: str | None
+    criado_em: datetime
+    usada_em: datetime | None
+
+
+class MemoriaAtualizacao(Esquema):
+    resposta: str | None = Field(default=None, min_length=3, max_length=2000)
+    ativa: bool | None = None

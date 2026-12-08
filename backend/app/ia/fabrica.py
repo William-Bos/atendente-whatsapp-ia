@@ -1,11 +1,17 @@
+"""Monta o provedor de IA a partir da configuração: roteamento entre modelos e reservas."""
+
 import logging
+from dataclasses import dataclass
 
 from app.config import Configuracoes
 from app.ia.base import ContextoIA, ErroProvedorIA, ProvedorIA, RespostaIA
 from app.ia.groq import ProvedorGroq
-from app.ia.simulado import ProvedorSimulado
+from app.ia.simulado import ProvedorSimulado, melhor_faq
+from app.ia.texto import normalizar
 
 log = logging.getLogger(__name__)
+
+MAX_PALAVRAS_SIMPLES = 12
 
 
 class ProvedorComReserva:
@@ -29,10 +35,67 @@ class ProvedorComReserva:
             return self.reserva.responder(contexto)
 
 
+def pergunta_simples(contexto: ContextoIA) -> bool:
+    """Curta e com resposta clara na base (pergunta frequente ou trecho que cobre quase tudo)."""
+    if len(normalizar(contexto.mensagem).split()) > MAX_PALAVRAS_SIMPLES:
+        return False
+    faq, pontos = melhor_faq(normalizar(contexto.mensagem), contexto)
+    trecho_forte = any(t.cobertura >= 0.75 and t.termos_encontrados >= 2 for t in contexto.trechos)
+    return (faq is not None and pontos >= 1) or trecho_forte
+
+
+@dataclass
+class Rota:
+    simples: bool
+    ordem: list[str]
+
+
+class ProvedorRoteado:
+    """Escolhe o modelo pela dificuldade da pergunta e cai para o próximo se um falhar.
+
+    Pergunta simples: modelo pequeno primeiro (rápido e barato), grande como reserva.
+    Pergunta difícil: modelo grande primeiro, pequeno como reserva. Por último, o simulado.
+    """
+
+    nome = "groq"
+
+    def __init__(self, pequeno: ProvedorIA, grande: ProvedorIA, reserva: ProvedorIA):
+        self.pequeno, self.grande, self.reserva = pequeno, grande, reserva
+        self.falhas = 0
+        self.ultima_rota: Rota | None = None
+
+    def responder(self, contexto: ContextoIA) -> RespostaIA:
+        simples = pergunta_simples(contexto)
+        candidatos = [self.pequeno, self.grande] if simples else [self.grande, self.pequeno]
+        self.ultima_rota = Rota(simples, [getattr(c, "modelo", c.nome) for c in candidatos])
+        for provedor in candidatos:
+            try:
+                return provedor.responder(contexto)
+            except ErroProvedorIA as erro:
+                self.falhas += 1
+                log.warning("Modelo %s falhou: %s", getattr(provedor, "modelo", provedor.nome), erro)
+        return self.reserva.responder(contexto)
+
+
+def criar_groq(cfg: Configuracoes, modelo: str) -> ProvedorGroq:
+    if not cfg.groq_api_key:
+        raise RuntimeError("IA_PROVEDOR=groq exige GROQ_API_KEY.")
+    return ProvedorGroq(cfg.groq_api_key, modelo, cfg.groq_url, cfg.groq_timeout_segundos)
+
+
 def criar_provedor(cfg: Configuracoes) -> ProvedorIA:
     if cfg.provedor_efetivo == "groq":
-        if not cfg.groq_api_key:
-            raise RuntimeError("IA_PROVEDOR=groq exige GROQ_API_KEY.")
-        groq = ProvedorGroq(cfg.groq_api_key, cfg.groq_modelo, cfg.groq_url, cfg.groq_timeout_segundos)
-        return ProvedorComReserva(groq, ProvedorSimulado())
+        return ProvedorRoteado(
+            pequeno=criar_groq(cfg, cfg.groq_modelo_simples),
+            grande=criar_groq(cfg, cfg.groq_modelo),
+            reserva=ProvedorSimulado(),
+        )
     return ProvedorSimulado()
+
+
+def provedores_para_prova(cfg: Configuracoes) -> list[tuple[str, ProvedorIA]]:
+    """Cada modelo sozinho (sem reserva), para a falha contar como erro na prova."""
+    provedores: list[tuple[str, ProvedorIA]] = [("simulado", ProvedorSimulado())]
+    if cfg.groq_api_key:
+        provedores += [(modelo, criar_groq(cfg, modelo)) for modelo in cfg.groq_modelos_prova]
+    return provedores

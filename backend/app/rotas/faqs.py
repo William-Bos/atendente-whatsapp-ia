@@ -6,6 +6,7 @@ from sqlalchemy import select
 from app.dependencias import SessaoDep
 from app.models import Faq
 from app.schemas import FaqIn, FaqOut
+from app.servicos import memoria
 
 rotas = APIRouter(prefix="/api/faqs", tags=["base de conhecimento"])
 
@@ -39,6 +40,7 @@ def atualizar(faq_id: int, corpo: FaqIn, sessao: SessaoDep):
         raise HTTPException(404, "Pergunta não encontrada.")
     faq.pergunta, faq.resposta, faq.ativo = corpo.pergunta, corpo.resposta, corpo.ativo
     faq.palavras_chave = _limpar_chaves(corpo.palavras_chave)
+    memoria.invalidar_por_fonte(sessao, faq_id=faq.id, motivo=f"Pergunta frequente editada: {faq.pergunta}")
     sessao.commit()
     return faq
 
@@ -48,5 +50,6 @@ def remover(faq_id: int, sessao: SessaoDep):
     faq = sessao.get(Faq, faq_id)
     if faq is None:
         raise HTTPException(404, "Pergunta não encontrada.")
+    memoria.invalidar_por_fonte(sessao, faq_id=faq.id, motivo=f"Pergunta frequente removida: {faq.pergunta}")
     sessao.delete(faq)
     sessao.commit()

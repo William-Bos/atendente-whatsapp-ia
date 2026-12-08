@@ -8,6 +8,7 @@ from app.dominio.estados import EstadoConversa as E
 from app.models import Conversa, EventoConversa, Mensagem
 from app.schemas import (
     AtendenteIn,
+    AvaliacaoIn,
     ConversaDetalhe,
     ConversaResumo,
     MensagemAtendenteIn,
@@ -76,6 +77,15 @@ def devolver(conversa_id: int, corpo: AtendenteIn, atendimento: AtendimentoDep):
 @rotas.post("/{conversa_id}/encerrar", response_model=ConversaResumo)
 def encerrar(conversa_id: int, corpo: AtendenteIn, atendimento: AtendimentoDep):
     return atendimento.resumo(atendimento.encerrar(conversa_id, corpo.atendente))
+
+
+@rotas.post("/{conversa_id}/mensagens/{mensagem_id}/avaliar", response_model=MensagemOut)
+def avaliar(conversa_id: int, mensagem_id: int, corpo: AvaliacaoIn, atendimento: AtendimentoDep):
+    """Certo/errado numa resposta da IA: a certa vira memória, a errada vira pendência (ou a correção vira memória)."""
+    mensagem = atendimento.avaliar_resposta(mensagem_id, corpo.avaliacao, corpo.atendente, corpo.correcao)
+    if mensagem.conversa_id != conversa_id:
+        raise HTTPException(404, "Mensagem não pertence a esta conversa.")
+    return mensagem
 
 
 @rotas.post("/{conversa_id}/lida", response_model=ConversaResumo)

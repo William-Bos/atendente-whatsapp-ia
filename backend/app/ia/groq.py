@@ -7,6 +7,7 @@ intenção nem interesse fora da lista.
 """
 
 import json
+from dataclasses import replace
 
 import httpx
 
@@ -75,11 +76,12 @@ class ProvedorGroq:
         try:
             resposta = self._cliente.post(self.url, json=corpo, headers=self._cabecalhos)
             resposta.raise_for_status()
-            conteudo = resposta.json()["choices"][0]["message"]["content"]
-            dados = json.loads(conteudo)
+            corpo_resposta = resposta.json()
+            dados = json.loads(corpo_resposta["choices"][0]["message"]["content"])
         except (httpx.HTTPError, KeyError, IndexError, ValueError) as erro:
-            raise ErroProvedorIA(f"Falha ao consultar a Groq: {erro}") from erro
-        return interpretar(dados, contexto)
+            raise ErroProvedorIA(f"Falha ao consultar a Groq ({self.modelo}): {erro}") from erro
+        tokens = (corpo_resposta.get("usage") or {}).get("total_tokens")
+        return replace(interpretar(dados, contexto), modelo=self.modelo, tokens=tokens)
 
 
 def interpretar(dados: dict, contexto: ContextoIA) -> RespostaIA:
@@ -104,6 +106,7 @@ def interpretar(dados: dict, contexto: ContextoIA) -> RespostaIA:
     nome = nome.strip()[:120] if isinstance(nome, str) and nome.strip() else None
 
     fontes: list[str] = []
+    documento_ids: list[int] = []
     if faq_id:
         fontes.append("Pergunta frequente: " + next(f.pergunta for f in contexto.faqs if f.id == faq_id))
     trechos = {t.id: t for t in contexto.trechos}
@@ -112,6 +115,8 @@ def interpretar(dados: dict, contexto: ContextoIA) -> RespostaIA:
         tid = int(str(bruto).lstrip("Tt")) if str(bruto).lstrip("Tt").isdigit() else None
         if tid in trechos and trechos[tid].documento not in fontes:
             fontes.append(trechos[tid].documento)
+            if trechos[tid].documento_id:
+                documento_ids.append(trechos[tid].documento_id)
 
     return RespostaIA(intencao, texto, faq_id=faq_id, interesse=interesse, nome=nome, origem="groq",
-                      fontes=tuple(fontes))
+                      fontes=tuple(fontes), documento_ids=tuple(documento_ids))

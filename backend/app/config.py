@@ -14,7 +14,17 @@ class Configuracoes(BaseSettings):
     # "simulado" usa regras locais e funciona sem chave nenhuma.
     ia_provedor: str = "auto"
     groq_api_key: str | None = None
-    groq_modelo: str = "llama-3.3-70b-versatile"
+    # Roteamento: pergunta simples vai para o modelo pequeno (mais barato e rápido),
+    # pergunta difícil vai para o grande. Se um falhar, o outro assume; depois, o simulado.
+    groq_modelo: str = "llama-3.3-70b-versatile"  # modelo grande (perguntas difíceis)
+    groq_modelo_simples: str = "llama-3.1-8b-instant"  # modelo pequeno (perguntas simples)
+    # Modelos comparados na prova de qualidade (qualquer modelo de texto da Groq serve)
+    groq_modelos_prova: list[str] = [
+        "llama-3.1-8b-instant",
+        "llama-3.3-70b-versatile",
+        "openai/gpt-oss-20b",
+        "openai/gpt-oss-120b",
+    ]
     groq_url: str = "https://api.groq.com/openai/v1/chat/completions"
     groq_timeout_segundos: float = 15.0
 

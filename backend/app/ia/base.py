@@ -34,6 +34,7 @@ class TrechoContexto:
     texto: str
     cobertura: float  # fração das palavras importantes da pergunta presentes no trecho
     termos_encontrados: int = 1
+    documento_id: int | None = None
 
 
 @dataclass(frozen=True)
@@ -62,6 +63,9 @@ class RespostaIA:
     nome: str | None = None
     origem: str = "simulado"
     fontes: tuple[str, ...] = ()  # de onde veio a resposta (pergunta frequente ou documento)
+    documento_ids: tuple[int, ...] = ()
+    modelo: str | None = None  # modelo da Groq que respondeu
+    tokens: int | None = None  # tokens gastos na chamada (informado pela Groq)
 
 
 class ErroProvedorIA(Exception):
