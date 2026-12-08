@@ -1,8 +1,12 @@
 import pytest
 
-from app.dominio.leads import INTERESSES
+from app.dominio.modelos_negocio import MODELOS
+from app.dominio.negocio import dados_para_ia, perfil_de_dados
 from app.ia.base import ContextoIA, FaqContexto, Intencao
 from app.ia.simulado import ProvedorSimulado
+
+IA_MOVEIS = dados_para_ia(perfil_de_dados(MODELOS["moveis"].perfil))
+INTERESSES = IA_MOVEIS["interesses"]
 
 FAQS = [
     FaqContexto(1, "Prazo?", "30 a 45 dias úteis.", ["prazo", "demora", "quanto tempo", "entrega"]),
@@ -12,7 +16,7 @@ FAQS = [
 
 
 def perguntar(texto: str):
-    return ProvedorSimulado().responder(ContextoIA("Loja", texto, FAQS, INTERESSES))
+    return ProvedorSimulado().responder(ContextoIA(mensagem=texto, faqs=FAQS, **{**IA_MOVEIS, "nome_loja": "Loja"}))
 
 
 @pytest.mark.parametrize("texto,faq_id", [

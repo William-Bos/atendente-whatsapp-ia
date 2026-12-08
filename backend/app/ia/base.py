@@ -52,6 +52,11 @@ class ContextoIA:
     historico: list[TrocaMensagem] = field(default_factory=list)
     nome_cliente: str | None = None
     trechos: list[TrechoContexto] = field(default_factory=list)
+    # Perfil do negócio (vem das configurações)
+    segmento: str = ""
+    tom_de_voz: str = ""
+    sinonimos: dict[str, tuple[str, ...]] = field(default_factory=dict)  # palavras de cada interesse
+    resposta_interesse: str = "Anotei seu interesse em *{interesse}*! Em que mais posso ajudar?"
 
 
 @dataclass(frozen=True)
@@ -59,7 +64,7 @@ class RespostaIA:
     intencao: Intencao
     texto: str
     faq_id: int | None = None
-    interesse: str | None = None  # código de INTERESSES
+    interesse: str | None = None  # código de um interesse do negócio
     nome: str | None = None
     origem: str = "simulado"
     fontes: tuple[str, ...] = ()  # de onde veio a resposta (pergunta frequente ou documento)

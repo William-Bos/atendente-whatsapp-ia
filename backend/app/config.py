@@ -28,11 +28,10 @@ class Configuracoes(BaseSettings):
     groq_url: str = "https://api.groq.com/openai/v1/chat/completions"
     groq_timeout_segundos: float = 15.0
 
-    nome_loja: str = "Aurora Móveis Planejados"
+    # Nome, horário, atendentes e interesses ficam na tabela `negocio` (tela de Configurações)
     fuso_horario: str = "America/Sao_Paulo"
     # Depois de quantas respostas seguidas sem saber, a IA passa para a fila sozinha
     limite_tentativas_sem_resposta: int = 2
-    atendentes: list[str] = ["Ana", "Bruno", "Carla"]
     cors_origens: list[str] = ["http://localhost:5173"]
 
     @property

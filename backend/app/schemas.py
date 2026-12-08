@@ -219,3 +219,39 @@ class MemoriaOut(Esquema):
 class MemoriaAtualizacao(Esquema):
     resposta: str | None = Field(default=None, min_length=3, max_length=2000)
     ativa: bool | None = None
+
+
+class InteresseNegocio(Esquema):
+    codigo: str | None = None
+    rotulo: str = Field(max_length=24)
+    palavras: list[str] = []
+
+
+class NegocioIn(Esquema):
+    nome: str = Field(max_length=80)
+    segmento: str = Field(max_length=80)
+    tom_de_voz: str = Field(max_length=400)
+    cargo_atendente: str = Field(max_length=40)
+    emoji: str = Field("", max_length=8)
+    apresentacao: str = Field(max_length=200)
+    pergunta_menu: str = Field(max_length=100)
+    resposta_interesse: str = Field(max_length=400)
+    expediente: dict[str, list[str]]  # {"0": ["09:00", "18:00"]}, 0 = segunda
+    atendentes: list[str]
+    interesses: list[InteresseNegocio]
+
+
+class NegocioOut(NegocioIn):
+    modelo: str
+    editado: bool = False
+    descricao_horario: str
+    interesses: list[InteresseNegocio]
+
+
+class ModeloNegocioOut(Esquema):
+    codigo: str
+    titulo: str
+    descricao: str
+    nome: str
+    emoji: str
+    atual: bool

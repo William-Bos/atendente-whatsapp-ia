@@ -1,13 +1,17 @@
 """Certo/errado, memória de respostas aprovadas, roteamento entre modelos e prova de qualidade."""
 
 from app.dependencias import obter_ia
-from app.dominio.leads import INTERESSES
+from app.dominio.modelos_negocio import MODELOS
+from app.dominio.negocio import dados_para_ia, perfil_de_dados
 from app.ia.base import ContextoIA, ErroProvedorIA, FaqContexto, Intencao, RespostaIA, TrechoContexto
 from app.ia.fabrica import ProvedorRoteado
 from app.ia.simulado import ProvedorSimulado
 from app.main import app
 from app.servicos.prova import nota
 from tests.conftest import Cliente
+
+IA_MOVEIS = dados_para_ia(perfil_de_dados(MODELOS["moveis"].perfil))
+INTERESSES = IA_MOVEIS["interesses"]
 
 
 class Espiao:

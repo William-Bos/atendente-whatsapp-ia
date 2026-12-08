@@ -5,9 +5,8 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from sqlalchemy import func, select
 
-from app.config import obter_configuracoes
 from app.dependencias import RelogioDep, SessaoDep, obter_ia
-from app.dominio.leads import INTERESSES
+from app.dominio.negocio import dados_para_ia
 from app.ia.base import ContextoIA, FaqContexto, Intencao, ProvedorIA, TrechoContexto
 from app.models import Documento, Faq, MemoriaResposta, PerguntaPendente, Trecho
 from app.schemas import (
@@ -25,7 +24,7 @@ from app.schemas import (
     TrechoEncontradoOut,
     TrechoOut,
 )
-from app.servicos import memoria
+from app.servicos import memoria, negocio
 from app.servicos.conhecimento import ArquivoInvalido, buscar_trechos, extrair_texto, indexar_documento
 
 rotas = APIRouter(prefix="/api/treinamento", tags=["treinamento da IA"])
@@ -139,10 +138,9 @@ def testar(corpo: TesteIn, sessao: SessaoDep, ia: Annotated[ProvedorIA, Depends(
                         similaridade_memoria=lembrada.similaridade, trechos=trechos_out)
     faqs = sessao.scalars(select(Faq).where(Faq.ativo.is_(True)).order_by(Faq.id)).all()
     resposta = ia.responder(ContextoIA(
-        nome_loja=obter_configuracoes().nome_loja,
         mensagem=corpo.pergunta,
         faqs=[FaqContexto(f.id, f.pergunta, f.resposta, f.palavras_chave) for f in faqs],
-        interesses=INTERESSES,
+        **dados_para_ia(negocio.carregar(sessao)),
         trechos=[
             TrechoContexto(t.id, t.documento, t.texto, t.cobertura, t.termos_encontrados, t.documento_id)
             for t in trechos

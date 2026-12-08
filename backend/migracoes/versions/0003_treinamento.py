@@ -7,6 +7,7 @@ import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects.postgresql import TSVECTOR
 
+from app.dominio.modelos_negocio import MANUAL_MOVEIS
 from app.ia.texto import normalizar
 from app.servicos.conhecimento import dividir_em_trechos
 
@@ -16,45 +17,7 @@ branch_labels = None
 depends_on = None
 
 TITULO = "Manual de produtos e serviços"
-MANUAL = """Etapas do projeto
-1) Conversa inicial pelo WhatsApp ou no showroom. 2) Visita técnica gratuita para medir o ambiente. \
-3) Apresentação do projeto 3D em até 7 dias úteis, com até duas rodadas de ajustes sem custo. \
-4) Assinatura do contrato e pagamento da entrada. 5) Produção na fábrica própria. 6) Entrega e montagem \
-pela nossa equipe, sem terceirizar. 7) Vistoria final com o cliente.
-
-Painéis ripados e marcenaria decorativa
-Fazemos painel ripado em MDF para sala, quarto e hall de entrada, com ripas de 3 cm ou 5 cm, nos \
-acabamentos freijó, carvalho, nogueira ou laca preta. O painel pode ter iluminação em fita de LED embutida.
-
-Portas e acabamentos especiais
-Temos portas de correr com perfil de alumínio e vidro reflecta bronze, fumê ou incolor, muito usadas em \
-closets e roupeiros. Também fazemos portas com puxador cava (sem puxador aparente), puxadores em perfil \
-preto fosco ou dourado e acabamento em laca fosca em mais de 40 cores.
-
-Iluminação
-Oferecemos fita de LED em nichos, prateleiras e embaixo dos armários aéreos da cozinha, com sensor de \
-abertura de porta no closet. A instalação elétrica já precisa ter um ponto próximo; nossa equipe indica onde.
-
-Bancadas e pedras
-Não fabricamos pedras, mas indicamos marmorarias parceiras para bancadas de granito, quartzo ou porcelanato. \
-A medição da pedra é feita depois que os móveis da cozinha estão montados.
-
-Eletrodomésticos
-Não vendemos eletrodomésticos. O projeto já considera as medidas do forno, cooktop, micro-ondas e geladeira \
-que o cliente informar, inclusive forno de embutir e adega.
-
-Móveis comerciais
-Também fazemos móveis para consultórios, escritórios e pequenas lojas, como balcão de recepção, estantes e \
-armários de arquivo, com o mesmo prazo e garantia dos móveis residenciais.
-
-Cancelamento e alterações
-Depois da assinatura, alterações no projeto podem ser feitas sem custo até a liberação para produção \
-(cerca de 5 dias úteis). Em caso de desistência antes da produção, devolvemos o valor pago descontando 10% \
-de custos do projeto. Depois que a produção começa, não é possível cancelar.
-
-Cuidados e limpeza
-Limpe os móveis com pano macio levemente úmido e sabão neutro. Evite álcool, produtos abrasivos e esponja \
-de aço. Em laca, use apenas pano de microfibra."""
+MANUAL = MANUAL_MOVEIS
 
 
 def upgrade() -> None:

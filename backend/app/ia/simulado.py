@@ -10,7 +10,8 @@ from app.ia.base import ContextoIA, FaqContexto, Intencao, RespostaIA
 from app.ia.texto import normalizar, palavras
 
 PEDIDO_HUMANO = re.compile(
-    r"\b(atendente|humano|pessoa|vendedor|vendedora|consultor|consultora|alguem|gente de verdade)\b"
+    r"\b(atendente|humano|pessoa|vendedor|vendedora|consultor|consultora|corretor|corretora|recepcao|recepcionista"
+    r"|alguem|gente de verdade)\b"
 )
 SAUDACOES = {"oi", "ola", "oie", "opa", "bom dia", "boa tarde", "boa noite", "eai", "e ai", "hello"}
 DESPEDIDAS = re.compile(r"\b(obrigad[oa]|valeu|tchau|ate mais|brigad[oa])\b")
@@ -18,16 +19,6 @@ NOME = re.compile(
     r"\b(?:meu nome [eé]|me chamo|aqui [eé] o|aqui [eé] a|sou o|sou a)\s+([a-zà-ÿ]+(?: [a-zà-ÿ]+)?)", re.IGNORECASE
 )
 
-# Palavras que indicam cada ambiente (código de INTERESSES)
-SINONIMOS_INTERESSE: dict[str, set[str]] = {
-    "cozinha": {"cozinha", "cozinhas", "armario de cozinha"},
-    "dormitorio": {"dormitorio", "quarto", "guarda roupa", "guarda roupas", "cama"},
-    "closet": {"closet"},
-    "banheiro": {"banheiro", "gabinete", "lavabo"},
-    "sala": {"sala", "rack", "painel de tv", "home theater", "estante"},
-    "home_office": {"home office", "escritorio", "escrivaninha", "mesa de trabalho"},
-    "area_servico": {"lavanderia", "area de servico"},
-}
 PALAVRAS_IGNORADAS = {"de", "da", "do", "a", "o", "e", "que", "para", "pra", "voces", "vcs", "um", "uma", "tem"}
 
 
@@ -37,10 +28,10 @@ class ProvedorSimulado:
     def responder(self, contexto: ContextoIA) -> RespostaIA:
         texto = normalizar(contexto.mensagem)
         nome = extrair_nome(contexto.mensagem)
-        interesse = identificar_interesse(texto)
+        interesse = identificar_interesse(texto, contexto.sinonimos)
 
         if PEDIDO_HUMANO.search(texto):
-            return RespostaIA(Intencao.HUMANO, "Claro! Vou te passar para um dos nossos consultores.",
+            return RespostaIA(Intencao.HUMANO, "Claro! Vou te passar para alguém do nosso time.",
                               interesse=interesse, nome=nome)
 
         comeca_com_saudacao = any(texto == s or texto.startswith(s + " ") for s in SAUDACOES)
@@ -71,13 +62,8 @@ class ProvedorSimulado:
 
         if interesse:
             rotulo = contexto.interesses[interesse]
-            return RespostaIA(
-                Intencao.RESPONDER,
-                f"Ótimo, anotei seu interesse em *{rotulo}*! Fazemos o projeto 3D sem custo. "
-                "Quer saber de prazo, pagamento ou já marcar a medição com um consultor?",
-                interesse=interesse,
-                nome=nome,
-            )
+            return RespostaIA(Intencao.RESPONDER, contexto.resposta_interesse.format(interesse=rotulo),
+                              interesse=interesse, nome=nome)
 
         if comeca_com_saudacao:  # "boa noite, tudo bem?" sem pergunta conhecida
             return RespostaIA(Intencao.SAUDACAO, "", nome=nome)
@@ -93,9 +79,9 @@ def extrair_nome(texto: str) -> str | None:
     return " ".join(p.capitalize() for p in partes) or None
 
 
-def identificar_interesse(texto_normalizado: str) -> str | None:
-    for codigo, sinonimos in SINONIMOS_INTERESSE.items():
-        if any(re.search(rf"\b{s}\b", texto_normalizado) for s in sinonimos):
+def identificar_interesse(texto_normalizado: str, sinonimos: dict[str, tuple[str, ...]]) -> str | None:
+    for codigo, palavras_do_interesse in sinonimos.items():
+        if any(re.search(rf"\b{re.escape(normalizar(p))}\b", texto_normalizado) for p in palavras_do_interesse):
             return codigo
     return None
 

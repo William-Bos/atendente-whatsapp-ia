@@ -159,3 +159,16 @@ class RodadaProva(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     resultado: Mapped[dict] = mapped_column(JSON)
+
+
+class Negocio(Base):
+    """Perfil do negócio (linha única): nome, horário, atendentes, interesses, tom de voz."""
+
+    __tablename__ = "negocio"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    modelo: Mapped[str] = mapped_column(String(30))  # modelo pronto de origem ou "personalizado"
+    dados: Mapped[dict] = mapped_column(JSON)
+    atualizado_em: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )

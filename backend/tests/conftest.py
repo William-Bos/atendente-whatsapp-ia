@@ -12,10 +12,13 @@ from alembic.config import Config  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 from sqlalchemy import text  # noqa: E402
 
-from app.db import engine  # noqa: E402
+from app.db import SessaoLocal, engine  # noqa: E402
 from app.dependencias import obter_ia, obter_relogio  # noqa: E402
+from app.dominio.modelos_negocio import MODELOS  # noqa: E402
 from app.ia.simulado import ProvedorSimulado  # noqa: E402
 from app.main import app  # noqa: E402
+from app.models import Negocio  # noqa: E402
+from app.servicos import negocio  # noqa: E402
 
 # Segunda-feira, 7/12/2026, 14h em São Paulo: loja aberta
 SEGUNDA_14H = datetime(2026, 12, 7, 17, 0, tzinfo=UTC)
@@ -51,6 +54,12 @@ def limpar_dados():
         ))
         # mantém só o manual criado pela migração
         conexao.execute(text("DELETE FROM documento WHERE id > (SELECT min(id) FROM documento)"))
+    # Teste que trocou o negócio (modelo ou configurações) volta para o de móveis
+    with SessaoLocal() as sessao:
+        linha = sessao.get(Negocio, 1)
+        if linha.modelo != "moveis" or linha.dados != MODELOS["moveis"].perfil:
+            negocio.aplicar_modelo(sessao, "moveis")
+            sessao.commit()
 
 
 @pytest.fixture

@@ -2,9 +2,10 @@ from fastapi import APIRouter, HTTPException
 from sqlalchemy import select
 
 from app.dependencias import ConfigDep, RelogioDep, SessaoDep
-from app.dominio.leads import INTERESSES, StatusLead
+from app.dominio.leads import StatusLead
 from app.models import Lead
 from app.schemas import LeadAtualizacao, LeadOut
+from app.servicos import negocio
 from app.servicos.metricas import calcular_metricas
 from app.tempo_real import central
 
@@ -29,8 +30,9 @@ def atualizar(lead_id: int, corpo: LeadAtualizacao, sessao: SessaoDep):
     dados = corpo.model_dump(exclude_unset=True)
     if "status" in dados and dados["status"] not in StatusLead.__members__:
         raise HTTPException(422, f"Status inválido. Use: {', '.join(StatusLead)}.")
-    if dados.get("interesse") and dados["interesse"] not in INTERESSES:
-        raise HTTPException(422, f"Interesse inválido. Use: {', '.join(INTERESSES)}.")
+    interesses = negocio.carregar(sessao).rotulos
+    if dados.get("interesse") and dados["interesse"] not in interesses:
+        raise HTTPException(422, f"Interesse inválido. Use: {', '.join(interesses)}.")
     for campo, valor in dados.items():
         setattr(lead, campo, valor)
     sessao.commit()

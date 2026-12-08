@@ -9,13 +9,15 @@ from sqlalchemy.orm import Session
 
 from app.dominio.estados import EstadoConversa as E
 from app.dominio.estados import MotivoTransicao as M
-from app.dominio.leads import INTERESSES, StatusLead
+from app.dominio.leads import StatusLead
 from app.dominio.mensagens import AutorMensagem
 from app.models import Conversa, EventoConversa, Lead, Mensagem
+from app.servicos import negocio
 
 
 def calcular_metricas(sessao: Session, agora: datetime, fuso: str, dias: int = 7) -> dict:
     tz = ZoneInfo(fuso)
+    rotulos = negocio.carregar(sessao).rotulos
     leads = sessao.scalars(select(Lead)).all()
     eventos = sessao.scalars(select(EventoConversa).order_by(EventoConversa.conversa_id, EventoConversa.id)).all()
     estados = Counter(sessao.scalars(select(Conversa.estado)).all())
@@ -62,7 +64,7 @@ def calcular_metricas(sessao: Session, agora: datetime, fuso: str, dias: int = 7
         "taxaConversao": round(convertidos / total_leads, 4) if total_leads else 0.0,
         "leadsPorStatus": {s.value: por_status.get(s, 0) for s in StatusLead},
         "leadsPorInteresse": [
-            {"interesse": codigo, "rotulo": INTERESSES.get(codigo, "Não informado"), "leads": qtd}
+            {"interesse": codigo, "rotulo": rotulos.get(codigo, "Não informado"), "leads": qtd}
             for codigo, qtd in por_interesse.most_common()
         ],
         "leadsPorDia": serie,

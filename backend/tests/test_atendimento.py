@@ -63,7 +63,7 @@ def test_ia_que_nao_sabe_duas_vezes_passa_para_humano(maria):
     assert estado(maria) == "BOT"
 
     segunda = maria.diz("e sofá de couro?")
-    assert "consultor" in segunda[0]["texto"]
+    assert "alguém do nosso time" in segunda[0]["texto"]
     conversa = maria.conversa()
     assert (conversa["estado"], conversa["motivoFila"]) == ("FILA", "IA_SEM_RESPOSTA")
 

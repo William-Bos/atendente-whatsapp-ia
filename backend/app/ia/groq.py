@@ -13,22 +13,23 @@ import httpx
 
 from app.ia.base import ContextoIA, ErroProvedorIA, Intencao, RespostaIA
 
-INSTRUCOES = """Você é a assistente virtual da {loja} no WhatsApp. Fale português do Brasil, \
-com frases curtas, simpáticas e no máximo 3 frases (pode usar *negrito* do WhatsApp).
+INSTRUCOES = """Você é a assistente virtual da {loja} ({segmento}) no WhatsApp. Fale português do Brasil, \
+em no máximo 3 frases (pode usar *negrito* do WhatsApp).
+Tom de voz: {tom}
 
 Regras:
 1. Responda SOMENTE com base nas perguntas frequentes e nos trechos de documentos abaixo. Pode combinar \
 informações e reescrever com suas palavras, mas não invente preço, prazo ou condição.
 2. Se nada abaixo responder a pergunta, use a intenção "nao_sei".
-3. Se o cliente pedir para falar com pessoa, atendente, vendedor ou consultor, use "humano".
+3. Se o cliente pedir para falar com uma pessoa (atendente, vendedor, consultor, corretor, recepção), use "humano".
 4. Cumprimento sem pergunta = "saudacao". Agradecimento ou tchau = "despedida".
-5. Se o cliente disser o nome dele, preencha "nome". Se citar um ambiente, preencha "interesse" \
+5. Se o cliente disser o nome dele, preencha "nome". Se disser o que procura, preencha "interesse" \
 com um destes códigos: {interesses}.
 
 Perguntas frequentes:
 {faqs}
 
-Trechos dos documentos da loja (os mais relacionados à pergunta):
+Trechos dos documentos (os mais relacionados à pergunta):
 {trechos}
 
 Responda apenas com um JSON neste formato:
@@ -52,7 +53,9 @@ class ProvedorGroq:
         trechos = "\n\n".join(f"[T{t.id}] ({t.documento})\n{t.texto}" for t in contexto.trechos) or "(nenhum)"
         sistema = INSTRUCOES.format(
             loja=contexto.nome_loja,
-            interesses=", ".join(contexto.interesses),
+            segmento=contexto.segmento or "empresa",
+            tom=contexto.tom_de_voz or "simpático, com frases curtas.",
+            interesses=", ".join(f"{codigo} ({rotulo})" for codigo, rotulo in contexto.interesses.items()),
             faqs=faqs,
             trechos=trechos,
         )

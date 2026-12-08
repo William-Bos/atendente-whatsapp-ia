@@ -28,20 +28,21 @@ from app.dominio import horario
 from app.dominio.estados import EstadoConversa as E
 from app.dominio.estados import MotivoTransicao as M
 from app.dominio.estados import validar_transicao
-from app.dominio.leads import INTERESSES, StatusLead
+from app.dominio.leads import StatusLead
 from app.dominio.mensagens import AutorMensagem
+from app.dominio.negocio import PerfilNegocio, dados_para_ia
 from app.ia.base import ContextoIA, FaqContexto, Intencao, ProvedorIA, TrechoContexto, TrocaMensagem
 from app.models import Conversa, EventoConversa, Faq, Lead, MemoriaResposta, Mensagem, PerguntaPendente
 from app.schemas import ConversaResumo, MensagemOut
-from app.servicos import memoria
+from app.servicos import memoria, negocio
 from app.servicos.conhecimento import buscar_trechos
 from app.tempo_real import CentralTempoReal
 from app.whatsapp.mensageiro import MensageiroSimulado, MensageiroWhatsApp
 
 INTERVALO_AVISO_FILA = timedelta(minutes=5)
 
-OPCAO_HUMANO = {"id": "humano", "titulo": "Falar com consultor"}
-OPCAO_MENU = {"id": "menu", "titulo": "Ver ambientes"}
+OPCAO_HUMANO = {"id": "humano", "titulo": "Falar com atendente"}
+OPCAO_MENU = {"id": "menu", "titulo": "Ver opções"}
 OPCAO_SAIR_FILA = {"id": "sair_fila", "titulo": "Voltar para a assistente"}
 
 
@@ -71,6 +72,14 @@ class Atendimento:
         self.mensageiro = mensageiro or MensageiroSimulado(sessao, relogio)
         self._mensagens_novas: list[Mensagem] = []
         self._conversas_alteradas: dict[int, Conversa] = {}
+        self._perfil: PerfilNegocio | None = None
+
+    @property
+    def perfil(self) -> PerfilNegocio:
+        """Configurações do negócio, lidas uma vez por requisição."""
+        if self._perfil is None:
+            self._perfil = negocio.carregar(self.sessao)
+        return self._perfil
 
     # ------------------------------------------------------------------ cliente
 
@@ -103,15 +112,10 @@ class Atendimento:
         if opcao_id:
             if opcao_id == OPCAO_HUMANO["id"]:
                 self._enviar_para_fila(conversa, M.CLIENTE_PEDIU_HUMANO)
-            elif opcao_id.startswith("int_") and opcao_id[4:] in INTERESSES:
+            elif opcao_id.startswith("int_") and opcao_id[4:] in self.perfil.rotulos:
                 lead.interesse = opcao_id[4:]
-                self._bot_botoes(
-                    conversa,
-                    f"Boa escolha! Fazemos *{INTERESSES[lead.interesse]}* sob medida, com projeto 3D sem custo. "
-                    "Pode me perguntar sobre prazo, pagamento, garantia ou materiais. "
-                    "Se preferir, já chamo um consultor para marcar a medição.",
-                    [OPCAO_HUMANO],
-                )
+                rotulo = self.perfil.rotulos[lead.interesse]
+                self._bot_botoes(conversa, self.perfil.resposta_interesse.format(interesse=rotulo), [OPCAO_HUMANO])
             else:  # "menu" ou opção antiga que não vale mais
                 self._enviar_menu(conversa, saudacao=False)
             return
@@ -149,7 +153,7 @@ class Atendimento:
                     self._bot_botoes(
                         conversa,
                         "Hmm, essa eu não sei responder com certeza 🤔 Pode perguntar de outro jeito? "
-                        "Se preferir, te passo para um consultor.",
+                        "Se preferir, te passo para alguém do nosso time.",
                         [OPCAO_HUMANO, OPCAO_MENU],
                     )
             case Intencao.RESPONDER | Intencao.DESPEDIDA:
@@ -195,8 +199,8 @@ class Atendimento:
             conversa.lead.status = StatusLead.EM_ATENDIMENTO
         nome = f", {conversa.lead.nome.split()[0]}" if conversa.lead.nome else ""
         self._registrar(self.mensageiro.enviar_texto(
-            conversa, f"Oi{nome}! Aqui é {atendente}, consultor(a) da {self.cfg.nome_loja}. Já li a conversa, "
-            "vou continuar seu atendimento. 😊",
+            conversa, f"Oi{nome}! Aqui é {atendente}, {self.perfil.cargo_atendente} da {self.perfil.nome}. "
+            "Já li a conversa, vou continuar seu atendimento. 😊",
             autor=AutorMensagem.ATENDENTE, nome_autor=atendente,
         ))
         self._confirmar()
@@ -235,8 +239,8 @@ class Atendimento:
         self._limpar_atendimento(conversa)
         self._bot_texto(
             conversa,
-            "Voltei! Sou a assistente virtual da loja e sigo por aqui. "
-            "Se precisar de um consultor de novo, é só pedir. 😉",
+            "Voltei! Sou a assistente virtual e sigo por aqui. "
+            "Se precisar falar com alguém do time de novo, é só pedir. 😉",
         )
         self._confirmar()
         return conversa
@@ -378,17 +382,17 @@ class Atendimento:
         posicao = self.posicao_na_fila(conversa)
 
         if motivo == M.IA_SEM_RESPOSTA:
-            inicio = "Não quero te passar informação errada, então vou chamar um consultor da loja."
+            inicio = "Não quero te passar informação errada, então vou chamar alguém do nosso time."
         else:
-            inicio = "Claro! Vou te passar para um dos nossos consultores."
+            inicio = "Claro! Vou te passar para alguém do nosso time."
 
         agora_local = self.relogio().astimezone(ZoneInfo(self.cfg.fuso_horario))
-        if horario.esta_aberto(agora_local):
+        if horario.esta_aberto(agora_local, self.perfil.expediente):
             fim = f"Você é o *{posicao}º* da fila e logo alguém te responde por aqui."
         else:
             fim = (
-                f"Nosso time atende {horario.DESCRICAO}. Sua mensagem ficou registrada e a gente te "
-                f"responde {horario.descrever_abertura(agora_local)}."
+                f"Nosso time atende {self.perfil.descricao_horario}. Sua mensagem ficou registrada e a gente te "
+                f"responde {horario.descrever_abertura(agora_local, self.perfil.expediente)}."
             )
         self._bot_botoes(conversa, f"{inicio} {fim}", [OPCAO_SAIR_FILA])
 
@@ -397,14 +401,13 @@ class Atendimento:
         if saudacao:
             ola = f"Olá, {nome.split()[0]}! " if nome else "Olá! "
             texto = (
-                f"{ola}Sou a assistente virtual da *{self.cfg.nome_loja}* 🛋️\n"
-                "Tiro dúvidas sobre prazos, pagamento, garantia e como funciona o projeto. "
-                "Qual ambiente você quer planejar?"
+                f"{ola}Sou a assistente virtual da *{self.perfil.nome}* {self.perfil.emoji}\n"
+                f"{self.perfil.apresentacao} {self.perfil.pergunta_menu}"
             )
         else:
-            texto = "Qual ambiente você quer planejar?"
-        opcoes = [{"id": f"int_{codigo}", "titulo": rotulo} for codigo, rotulo in INTERESSES.items()]
-        opcoes.append({**OPCAO_HUMANO, "descricao": "Atendimento com uma pessoa da loja"})
+            texto = self.perfil.pergunta_menu
+        opcoes = [{"id": f"int_{codigo}", "titulo": rotulo} for codigo, rotulo in self.perfil.rotulos.items()]
+        opcoes.append({**OPCAO_HUMANO, "descricao": "Atendimento com uma pessoa do nosso time"})
         self._registrar(self.mensageiro.enviar_lista(conversa, texto, opcoes))
 
     def _contexto(self, conversa: Conversa, texto: str) -> ContextoIA:
@@ -420,16 +423,15 @@ class Atendimento:
             for m in reversed(anteriores[1:])  # a primeira é a mensagem atual
         ]
         return ContextoIA(
-            nome_loja=self.cfg.nome_loja,
             mensagem=texto,
             faqs=[FaqContexto(f.id, f.pergunta, f.resposta, f.palavras_chave) for f in faqs],
-            interesses=INTERESSES,
             historico=historico,
             nome_cliente=conversa.lead.nome,
             trechos=[
                 TrechoContexto(t.id, t.documento, t.texto, t.cobertura, t.termos_encontrados, t.documento_id)
                 for t in buscar_trechos(self.sessao, texto)
             ],
+            **dados_para_ia(self.perfil),
         )
 
     def _titulo_da_opcao(self, conversa: Conversa, opcao_id: str | None) -> str:

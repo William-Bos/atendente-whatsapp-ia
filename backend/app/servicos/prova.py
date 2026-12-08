@@ -14,10 +14,11 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.config import Configuracoes
-from app.dominio.leads import INTERESSES
+from app.dominio.negocio import dados_para_ia
 from app.ia.base import ContextoIA, ErroProvedorIA, FaqContexto, Intencao, ProvedorIA, TrechoContexto
 from app.ia.texto import normalizar
 from app.models import Faq, MemoriaResposta, RodadaProva
+from app.servicos import negocio
 from app.servicos.conhecimento import buscar_trechos, termos_relevantes
 
 NOTA_PARA_ACERTO = 0.6
@@ -45,7 +46,8 @@ def _contexto(sessao: Session, cfg: Configuracoes, pergunta: str, faqs: list[Faq
         TrechoContexto(t.id, t.documento, t.texto, t.cobertura, t.termos_encontrados, t.documento_id)
         for t in buscar_trechos(sessao, pergunta)
     ]
-    return ContextoIA(nome_loja=cfg.nome_loja, mensagem=pergunta, faqs=faqs, interesses=INTERESSES, trechos=trechos)
+    perfil = dados_para_ia(negocio.carregar(sessao))
+    return ContextoIA(mensagem=pergunta, faqs=faqs, trechos=trechos, **perfil)
 
 
 def rodar(sessao: Session, cfg: Configuracoes, provedores: list[tuple[str, ProvedorIA]],
