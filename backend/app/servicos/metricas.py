@@ -49,7 +49,7 @@ def calcular_metricas(sessao: Session, agora: datetime, fuso: str, dias: int = 7
     origens = dict(
         sessao.execute(
             select(Mensagem.origem_resposta, func.count())
-            .where(Mensagem.autor == AutorMensagem.BOT, Mensagem.origem_resposta.in_(["groq", "simulado"]))
+            .where(Mensagem.autor == AutorMensagem.BOT, Mensagem.origem_resposta.in_(["groq", "simulado", "memoria"]))
             .group_by(Mensagem.origem_resposta)
         ).all()
     )

@@ -23,8 +23,8 @@ const CLIENTES = [
   {
     nome: 'Juliana Prado',
     telefone: '5511987650003',
-    roteiro: 'IA não sabe e transfere',
-    sugestoes: ['Me chamo Juliana, quero um closet', 'Vocês fazem painel ripado?', 'E porta de correr de vidro?'],
+    roteiro: 'Documento responde; depois a IA não sabe',
+    sugestoes: ['Me chamo Juliana, quero um closet', 'Vocês fazem painel ripado?', 'Vocês vendem colchão?', 'E sofá retrátil?'],
   },
 ]
 
@@ -173,7 +173,8 @@ export function SimuladorPage() {
 
         <Cartao titulo="Como a IA decide">
           <ul className="list-disc space-y-1 py-3 pr-4 pl-8 text-sm text-slate-600">
-            <li>Responde só com o que está na base de conhecimento ({config.data?.provedorIa === 'groq' ? 'Llama via Groq' : 'provedor simulado'}).</li>
+            <li>Busca a resposta na base de conhecimento (perguntas frequentes e documentos) e responde citando a fonte ({config.data?.provedorIa === 'groq' ? 'modelos open source via Groq' : 'provedor simulado'}).</li>
+            <li>Pergunta parecida com uma resposta já aprovada sai direto da memória, sem chamar a IA.</li>
             <li>Pediu atendente, consultor ou vendedor: vai direto para a fila.</li>
             <li>Não soube responder duas vezes seguidas: chama um humano em vez de inventar.</li>
             <li>Fora do horário ({config.data?.horarioAtendimento}), avisa quando o time volta.</li>

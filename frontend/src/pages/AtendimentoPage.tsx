@@ -6,6 +6,7 @@ import { useAtendente } from '../lib/atendente'
 import { useAgora } from '../lib/agora'
 import { Cartao, EtiquetaEstado } from '../components/Etiquetas'
 import { TextoWhatsApp } from '../components/TextoWhatsApp'
+import { AvaliacaoResposta } from '../components/AvaliacaoResposta'
 import { duracao, hora, ROTULO_MOTIVO, ROTULO_STATUS, telefone } from '../lib/formatar'
 
 const GRUPOS: { estado: Estado; titulo: string; vazio: string }[] = [
@@ -209,7 +210,7 @@ function Chat({ id, atendente }: { id: number; atendente: string }) {
 
       <div className="fundo-whatsapp rolagem-fina min-h-0 flex-1 space-y-1.5 overflow-y-auto px-4 py-3">
         {c.mensagens.map((m) => (
-          <BolhaPainel key={m.id} mensagem={m} />
+          <BolhaPainel key={m.id} mensagem={m} atendente={atendente} />
         ))}
         <div ref={fimRef} />
       </div>
@@ -244,18 +245,35 @@ function Chat({ id, atendente }: { id: number; atendente: string }) {
   )
 }
 
-function BolhaPainel({ mensagem: m }: { mensagem: Mensagem }) {
+function rotuloOrigem(m: Mensagem) {
+  if (m.autor === 'ATENDENTE') return m.nomeAutor
+  if (m.autor !== 'BOT') return null
+  switch (m.origemResposta) {
+    case 'groq':
+      return `IA · Groq · ${m.modelo ?? ''}`
+    case 'simulado':
+      return 'IA · simulada'
+    case 'memoria':
+      return 'Memória · resposta aprovada (sem chamar a IA)'
+    default:
+      return 'Bot · regra'
+  }
+}
+
+function BolhaPainel({ mensagem: m, atendente }: { mensagem: Mensagem; atendente: string }) {
+  const queryClient = useQueryClient()
   const doCliente = m.autor === 'CLIENTE'
-  const origem =
-    m.autor === 'ATENDENTE'
-      ? m.nomeAutor
-      : m.autor === 'BOT'
-        ? m.origemResposta === 'groq'
-          ? 'IA · Groq'
-          : m.origemResposta === 'simulado'
-            ? 'IA · simulada'
-            : 'Bot · regra'
-        : null
+  const origem = rotuloOrigem(m)
+  const daIa = m.autor === 'BOT' && ['groq', 'simulado', 'memoria'].includes(m.origemResposta ?? '')
+  const avaliar = useMutation({
+    mutationFn: ({ avaliacao, correcao }: { avaliacao: 'CERTA' | 'ERRADA'; correcao?: string }) =>
+      api.avaliarMensagem(m.conversaId, m.id, { avaliacao, atendente, correcao }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['conversa', m.conversaId] })
+      queryClient.invalidateQueries({ queryKey: ['memoria'] })
+      queryClient.invalidateQueries({ queryKey: ['pendentes'] })
+    },
+  })
   return (
     <div className={`entrar flex ${doCliente ? 'justify-start' : 'justify-end'}`}>
       <div
@@ -280,7 +298,17 @@ function BolhaPainel({ mensagem: m }: { mensagem: Mensagem }) {
             ))}
           </div>
         )}
+        {m.fontes && m.fontes.length > 0 && (
+          <div className="mt-1 text-[10px] text-slate-500">📄 Fonte: {m.fontes.join(' · ')}</div>
+        )}
         <div className="mt-0.5 text-right text-[10px] text-slate-500">{hora(m.criadoEm)}</div>
+        {daIa && (
+          <AvaliacaoResposta
+            avaliacao={m.avaliacao}
+            enviando={avaliar.isPending}
+            onAvaliar={(avaliacao, correcao) => avaliar.mutate({ avaliacao, correcao })}
+          />
+        )}
       </div>
     </div>
   )

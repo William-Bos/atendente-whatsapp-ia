@@ -141,9 +141,7 @@ class Atendimento:
                 conversa.tentativas_sem_resposta = 0
                 self._enviar_menu(conversa, saudacao=True)
             case Intencao.NAO_SEI:
-                # vira tarefa na tela de treinamento: "ensine a IA a responder isto"
-                self.sessao.add(PerguntaPendente(texto=texto or "", telefone=conversa.telefone,
-                                                 criado_em=self.relogio()))
+                self._registrar_pendencia(texto or "", conversa.telefone)
                 conversa.tentativas_sem_resposta += 1
                 if conversa.tentativas_sem_resposta >= self.cfg.limite_tentativas_sem_resposta:
                     self._enviar_para_fila(conversa, M.IA_SEM_RESPOSTA)
@@ -445,6 +443,17 @@ class Atendimento:
                 if opcao["id"] == opcao_id:
                     return opcao["titulo"]
         return opcao_id or ""
+
+    def _registrar_pendencia(self, texto: str, telefone: str) -> None:
+        """Vira tarefa na base de conhecimento ("ensine a IA a responder isto"), sem repetir a mesma pergunta."""
+        chave = memoria.chave_da_pergunta(texto)
+        abertas = self.sessao.scalars(
+            select(PerguntaPendente.texto).where(PerguntaPendente.resolvida.is_(False),
+                                                 PerguntaPendente.motivo == "SEM_RESPOSTA")
+        ).all()
+        if chave and any(memoria.chave_da_pergunta(t) == chave for t in abertas):
+            return
+        self.sessao.add(PerguntaPendente(texto=texto, telefone=telefone, criado_em=self.relogio()))
 
     def _limpar_atendimento(self, conversa: Conversa) -> None:
         conversa.atendente = None

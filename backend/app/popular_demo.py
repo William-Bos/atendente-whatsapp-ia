@@ -14,7 +14,8 @@ from app.config import obter_configuracoes
 from app.db import SessaoLocal
 from app.dominio.leads import StatusLead
 from app.ia.simulado import ProvedorSimulado
-from app.models import Conversa, Lead, Mensagem
+from app.models import Conversa, Faq, Lead, MemoriaResposta, Mensagem, PerguntaPendente, RodadaProva
+from app.servicos import memoria
 from app.servicos.atendimento import Atendimento
 from app.tempo_real import CentralTempoReal
 
@@ -28,7 +29,7 @@ PERGUNTAS = [
     "Qual o prazo de entrega?", "Vocês parcelam no cartão?", "O orçamento é grátis?", "Qual a garantia?",
     "Onde fica a loja?", "Quanto custa o metro linear?", "Qual material vocês usam?", "Atendem minha cidade?",
 ]
-SEM_RESPOSTA = ["Vocês fazem painel ripado?", "Vocês vendem colchão?", "Fazem porta de vidro?"]
+SEM_RESPOSTA = ["Vocês vendem colchão?", "Tem sofá retrátil?", "Fazem cortina ou persiana?"]
 INTERESSES = ["int_cozinha", "int_cozinha", "int_dormitorio", "int_closet", "int_home_office", "int_sala",
               "int_banheiro"]
 
@@ -56,6 +57,20 @@ def popular(semente: int = 7) -> int:
         sessao.execute(delete(Mensagem).where(Mensagem.conversa_id.in_(antigas)))
         sessao.execute(delete(Conversa).where(Conversa.id.in_(antigas)))
         sessao.execute(delete(Lead).where(Lead.telefone.like("552199%")))
+        sessao.execute(delete(MemoriaResposta))
+        sessao.execute(delete(PerguntaPendente))
+        sessao.execute(delete(RodadaProva))
+        sessao.commit()
+
+        # Algumas respostas aprovadas por atendentes no começo da semana (viram memória)
+        semana_passada = agora - timedelta(days=7)
+        for pergunta_faq, aprovador in [("Qual o prazo de entrega?", "Ana"), ("Qual a garantia?", "Bruno"),
+                                        ("Quais as formas de pagamento?", "Ana")]:
+            faq = sessao.scalar(select(Faq).where(Faq.pergunta == pergunta_faq))
+            if faq:
+                memoria.aprovar(sessao, lambda: semana_passada, pergunta=faq.pergunta, resposta=faq.resposta,
+                                origem="aprovada", fontes=[f"Pergunta frequente: {faq.pergunta}"], faq_id=faq.id,
+                                aprovada_por=aprovador)
         sessao.commit()
 
         for i, nome in enumerate(NOMES):

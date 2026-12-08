@@ -123,3 +123,9 @@ def test_pergunta_sem_resposta_vira_pendencia(maria, cliente):
 
     assert cliente.post(f"/api/treinamento/pendentes/{pendentes[0]['id']}/resolver").status_code == 204
     assert cliente.get("/api/treinamento/pendentes").json() == []
+
+
+def test_pergunta_repetida_nao_duplica_pendencia(maria, joao, cliente):
+    maria.diz("vocês vendem colchão?")
+    joao.diz("Vocês vendem colchão??")
+    assert len(cliente.get("/api/treinamento/pendentes").json()) == 1
