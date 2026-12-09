@@ -24,7 +24,7 @@ from app.schemas import (
     TrechoEncontradoOut,
     TrechoOut,
 )
-from app.servicos import memoria, negocio, orientacoes
+from app.servicos import copiloto, memoria, negocio, orientacoes
 from app.servicos.conhecimento import ArquivoInvalido, buscar_trechos, extrair_texto, indexar_documento
 
 rotas = APIRouter(prefix="/api/treinamento", tags=["treinamento da IA"])
@@ -199,9 +199,17 @@ def avaliar_teste(corpo: AvaliarTesteIn, sessao: SessaoDep, relogio: RelogioDep)
 
 @rotas.get("/pendentes", response_model=list[PerguntaPendenteOut])
 def perguntas_pendentes(sessao: SessaoDep):
-    return sessao.scalars(
+    """Pendências com a sugestão de conteúdo: a resposta que a equipe deu ao paciente depois que a IA não soube."""
+    lista = []
+    for pendente in sessao.scalars(
         select(PerguntaPendente).where(PerguntaPendente.resolvida.is_(False)).order_by(PerguntaPendente.id.desc())
-    ).all()
+    ):
+        item = PerguntaPendenteOut.model_validate(pendente)
+        achada = copiloto.resposta_da_equipe(sessao, pendente)
+        if achada:
+            item.sugestao, item.sugestao_autor = achada
+        lista.append(item)
+    return lista
 
 
 @rotas.post("/pendentes/{pendente_id}/ensinar", status_code=201)

@@ -223,6 +223,29 @@ export type Pendente = {
   motivo: 'SEM_RESPOSTA' | 'RESPOSTA_ERRADA'
   respostaErrada: string | null
   criadoEm: string
+  sugestao: string | null
+  sugestaoAutor: string | null
+}
+
+export type SugestaoCopiloto = { texto: string | null; fontes: string[]; origem: string | null; pergunta: string | null; aviso?: string }
+export type ResumoConversa = { texto: string; origem: 'groq' | 'regras' }
+
+export type DesempenhoIa = {
+  dias: number
+  conversas: number
+  resolvidasPelaIa: number
+  taxaResolucao: number
+  passaramParaEquipe: { pacientePediu: number; iaNaoSoube: number; orientacao: number }
+  respostasIa: number
+  respostasDaMemoria: number
+  avaliacoes: { certas: number; erradas: number; taxaAcerto: number | null }
+  consultasPelaIa: number
+  consultasTotal: number
+  conteudosMaisUsados: { fonte: string; usos: number }[]
+  orientacoes: { titulo: string; usos: number; fila: string | null }[]
+  semResposta: number
+  comSugestao: number
+  porDia: { dia: string; resolvidas: number; comEquipe: number }[]
 }
 
 export type Memoria = {
@@ -442,6 +465,13 @@ export const api = {
     requisicao<Agendamento>('/api/agenda', { method: 'POST', body: json(corpo) }),
   statusConsulta: (id: number, status: StatusAgendamento) =>
     requisicao<Agendamento>(`/api/agenda/${id}`, { method: 'PATCH', body: json({ status }) }),
+
+  // Copiloto e desempenho da IA
+  sugerirResposta: (conversaId: number) =>
+    requisicao<SugestaoCopiloto>(`/api/conversas/${conversaId}/copiloto/sugestao`, { method: 'POST' }),
+  resumoConversa: (conversaId: number) =>
+    requisicao<ResumoConversa>(`/api/conversas/${conversaId}/copiloto/resumo`, { method: 'POST' }),
+  desempenhoIa: (dias = 7) => requisicao<DesempenhoIa>(`/api/ia/desempenho?dias=${dias}`),
 
   // Prova de qualidade
   ultimaProva: () => requisicao<RodadaProva | null>('/api/prova/ultima'),

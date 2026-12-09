@@ -13,6 +13,7 @@ import { Compositor } from '../components/atendimento/Compositor'
 import { ModalEncerrar } from '../components/atendimento/ModalEncerrar'
 import { ModalTransferir } from '../components/atendimento/ModalTransferir'
 import { CartaoConsultas } from '../components/atendimento/CartaoConsultas'
+import { CartaoResumo } from '../components/atendimento/CartaoResumo'
 import { SeletorEtiquetas } from '../components/atendimento/SeletorEtiquetas'
 import { dataHora, duracao, hora, iniciais, ROTULO_MOTIVO, ROTULO_STATUS, telefone } from '../lib/formatar'
 
@@ -548,6 +549,7 @@ function PainelContato({ id }: { id: number }) {
           {salvar.isError && <p className="text-xs text-red-600">{salvar.error.message}</p>}
         </div>
       </Cartao>
+      <CartaoResumo conversaId={id} />
       {config.data.agendamentoOnline && <CartaoConsultas conversaId={id} leadId={lead.id} />}
       <Cartao titulo="Caminho da conversa">
         <ol className="relative space-y-3 p-4 text-xs text-slate-600">

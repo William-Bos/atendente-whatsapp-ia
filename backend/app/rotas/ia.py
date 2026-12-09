@@ -14,7 +14,7 @@ from app.schemas import (
     OrientacaoOut,
     StatusAgendamentoIn,
 )
-from app.servicos import agenda, negocio, orientacoes
+from app.servicos import agenda, desempenho_ia, negocio, orientacoes
 from app.tempo_real import central
 
 rotas = APIRouter(prefix="/api", tags=["IA e agenda"])
@@ -105,3 +105,10 @@ def mudar_status(agendamento_id: int, corpo: StatusAgendamentoIn, sessao: Sessao
     return marcado
 
 
+
+
+# ------------------------------------------------------------------ desempenho
+
+@rotas.get("/ia/desempenho")
+def desempenho(sessao: SessaoDep, cfg: ConfigDep, relogio: RelogioDep, _: UsuarioDep, dias: int = 7) -> dict:
+    return desempenho_ia.calcular(sessao, relogio(), cfg.fuso_horario, max(1, min(dias, 30)))

@@ -48,7 +48,7 @@ from app.models import (
     atendente_fila,
 )
 from app.schemas import ConversaResumo, MensagemOut
-from app.servicos import agenda, memoria, negocio, operacao, orientacoes
+from app.servicos import agenda, copiloto, memoria, negocio, operacao, orientacoes
 from app.servicos.conhecimento import buscar_trechos
 from app.tempo_real import CentralTempoReal
 from app.whatsapp.mensageiro import MensageiroSimulado, MensageiroWhatsApp
@@ -525,7 +525,7 @@ class Atendimento:
         self._registrar(self.mensageiro.enviar_texto(
             conversa, f"Oi{nome}! Aqui é {primeiro}, {self.perfil.cargo_atendente} da {self.perfil.nome}. "
             "Já li a conversa, vou continuar seu atendimento. 😊",
-            autor=AutorMensagem.ATENDENTE, nome_autor=atendente.nome,
+            autor=AutorMensagem.ATENDENTE, nome_autor=atendente.nome, origem="apresentacao",
         ))
         self.sessao.flush()
 
@@ -642,6 +642,32 @@ class Atendimento:
             orientacoes=orientacoes.instrucoes(regras if regras is not None else orientacoes.publicadas(self.sessao)),
             **dados_para_ia(self.perfil),
         )
+
+    # ------------------------------------------------------------------ copiloto
+
+    def sugerir_resposta(self, conversa_id: int) -> dict:
+        """Rascunho de resposta para a última pergunta do paciente, com as fontes. Não envia nada."""
+        conversa = self._buscar(conversa_id)
+        lista = copiloto.mensagens(self.sessao, conversa.id)
+        pergunta = copiloto.ultima_pergunta(lista)
+        vazio = {"texto": None, "fontes": [], "origem": None, "pergunta": pergunta}
+        if pergunta is None:
+            return {**vazio, "aviso": "O paciente ainda não escreveu nada."}
+        lembrada = memoria.buscar(self.sessao, pergunta)
+        if lembrada is not None:
+            return {**vazio, "texto": lembrada.memoria.resposta, "fontes": lembrada.memoria.fontes or [],
+                    "origem": "memoria"}
+        resposta = self.ia.responder(self._contexto(conversa, pergunta))
+        if resposta.intencao == Intencao.RESPONDER and resposta.texto:
+            return {**vazio, "texto": resposta.texto, "fontes": list(resposta.fontes), "origem": resposta.origem}
+        return {**vazio, "aviso": "A base de conhecimento não cobre esta pergunta. Responda você: depois a "
+                                  "resposta aparece como sugestão em “Sem resposta” para ensinar a IA."}
+
+    def resumo_da_conversa(self, conversa_id: int) -> dict:
+        """Resumo para quem vai assumir (ou receber uma transferência)."""
+        conversa = self._buscar(conversa_id)
+        return copiloto.resumir(self.ia, self.sessao, conversa, self.relogio(), self.perfil.rotulos,
+                                self.cfg.fuso_horario, self.perfil.nome)
 
     # ------------------------------------------------------------------ agenda
 

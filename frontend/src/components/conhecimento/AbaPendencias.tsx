@@ -9,8 +9,9 @@ export function AbaPendencias() {
   return (
     <div className="space-y-3">
       <p className="text-sm text-slate-500">
-        Perguntas que a IA não soube responder ou que alguém marcou como erradas. Escreva a resposta certa: ela vai para
-        a memória e o próximo cliente já recebe a resposta.
+        Perguntas que a IA não soube responder ou que alguém marcou como erradas. Quando alguém da equipe já respondeu
+        o paciente, a resposta aparece como sugestão. Ensine: ela vai para a memória e o próximo paciente já recebe
+        a resposta.
       </p>
       {lista.length === 0 && (
         <p className="rounded-xl border border-dashed border-slate-300 p-6 text-center text-sm text-slate-500">
@@ -26,7 +27,7 @@ export function AbaPendencias() {
 
 function ItemPendente({ pendente: p }: { pendente: Pendente }) {
   const queryClient = useQueryClient()
-  const [resposta, setResposta] = useState('')
+  const [resposta, setResposta] = useState(p.sugestao ?? '')
   const atualizar = () => {
     queryClient.invalidateQueries({ queryKey: ['pendentes'] })
     queryClient.invalidateQueries({ queryKey: ['memoria'] })
@@ -44,18 +45,25 @@ function ItemPendente({ pendente: p }: { pendente: Pendente }) {
             {p.telefone === 'teste' ? 'tela de teste' : telefone(p.telefone)} · {dataHora(p.criadoEm)}
           </div>
           {p.respostaErrada && <div className="mt-1 text-xs text-red-700 line-through">{p.respostaErrada}</div>}
+          {p.sugestao && (
+            <div className="mt-2 rounded-lg bg-violet-50 px-3 py-2 text-xs text-violet-900">
+              💡 <strong>Sugestão:</strong> {p.sugestaoAutor} respondeu isto ao paciente. Revise e ensine a IA para ela
+              responder sozinha da próxima vez.
+            </div>
+          )}
         </div>
         <button onClick={() => descartar.mutate()} className="shrink-0 text-sm text-slate-500 underline">
           Descartar
         </button>
       </div>
       <div className="mt-2 flex gap-2">
-        <input
+        <textarea
           value={resposta}
           onChange={(e) => setResposta(e.target.value)}
           placeholder="Resposta certa para ensinar a IA"
           aria-label={`Resposta para ${p.texto}`}
-          className="flex-1 rounded-lg border border-slate-200 px-3 py-1.5 text-sm"
+          rows={resposta.length > 90 ? 2 : 1}
+          className="flex-1 resize-none rounded-lg border border-slate-200 px-3 py-1.5 text-sm"
         />
         <button
           disabled={resposta.trim().length < 3 || ensinar.isPending}

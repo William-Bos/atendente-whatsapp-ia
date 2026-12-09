@@ -8,16 +8,18 @@ import { AbaDocumentos } from '../components/conhecimento/AbaDocumentos'
 import { AbaMemoria } from '../components/conhecimento/AbaMemoria'
 import { AbaPendencias } from '../components/conhecimento/AbaPendencias'
 import { AbaOrientacoes } from '../components/conhecimento/AbaOrientacoes'
+import { AbaDesempenho } from '../components/conhecimento/AbaDesempenho'
 import { AbaProva } from '../components/conhecimento/AbaProva'
 
 const ABAS = [
+  { id: 'desempenho', rotulo: 'Desempenho', Componente: AbaDesempenho },
   { id: 'testar', rotulo: 'Testar a IA', Componente: AbaTestar },
   { id: 'pendencias', rotulo: 'Sem resposta', Componente: AbaPendencias },
   { id: 'perguntas', rotulo: 'Perguntas frequentes', Componente: AbaPerguntas },
   { id: 'documentos', rotulo: 'Documentos', Componente: AbaDocumentos },
   { id: 'orientacoes', rotulo: 'Orientações', Componente: AbaOrientacoes },
   { id: 'memoria', rotulo: 'Respostas aprovadas', Componente: AbaMemoria },
-  { id: 'prova', rotulo: 'Avançado: comparar modelos', Componente: AbaProva },
+  { id: 'prova', rotulo: 'Comparar modelos', Componente: AbaProva },
 ]
 
 export function ConhecimentoPage() {

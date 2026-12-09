@@ -297,6 +297,8 @@ class PerguntaPendenteOut(Esquema):
     motivo: str
     resposta_errada: str | None
     criado_em: datetime
+    sugestao: str | None = None  # o que a equipe respondeu ao paciente (sugestão de conteúdo)
+    sugestao_autor: str | None = None
 
 
 class AvaliacaoIn(Esquema):

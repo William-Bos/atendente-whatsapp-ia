@@ -102,7 +102,7 @@ def test_aplicar_com_exemplos_gera_conversas_do_nicho(cliente):
     rotulos = {i["rotulo"] for i in metricas["leadsPorInteresse"]}
     assert rotulos <= {"Comprar apartamento", "Comprar casa", "Alugar imóvel", "Vender meu imóvel",
                        "Lançamentos na planta", "Imóvel comercial", "Não informado"}
-    assert len(cliente.get("/api/treinamento/memoria").json()) == 3
+    assert len(cliente.get("/api/treinamento/memoria").json()) >= 3  # aprovadas no início + 👍 da equipe
     assert cliente.get("/api/treinamento/pendentes").json()  # perguntas que a base não cobre
 
 

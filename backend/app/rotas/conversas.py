@@ -153,3 +153,14 @@ def avaliar(conversa_id: int, mensagem_id: int, corpo: AvaliacaoIn, atendimento:
 @rotas.post("/{conversa_id}/lida", response_model=ConversaResumo)
 def marcar_lida(conversa_id: int, atendimento: AtendimentoDep, _: UsuarioDep):
     return atendimento.resumo(atendimento.marcar_como_lida(conversa_id))
+
+
+@rotas.post("/{conversa_id}/copiloto/sugestao")
+def sugestao_de_resposta(conversa_id: int, atendimento: AtendimentoDep, _: UsuarioDep) -> dict:
+    """Copiloto: rascunho para a última pergunta do paciente. Quem atende revisa antes de enviar."""
+    return atendimento.sugerir_resposta(conversa_id)
+
+
+@rotas.post("/{conversa_id}/copiloto/resumo")
+def resumo_da_conversa(conversa_id: int, atendimento: AtendimentoDep, _: UsuarioDep) -> dict:
+    return atendimento.resumo_da_conversa(conversa_id)

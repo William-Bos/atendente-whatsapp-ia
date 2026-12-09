@@ -15,6 +15,7 @@ export function ModalTransferir({ conversa, aoFechar }: { conversa: ConversaDeta
   const [aba, setAba] = useState<'fila' | 'pessoa'>('fila')
   const [destino, setDestino] = useState<Destino | null>(null)
   const [nota, setNota] = useState('')
+  const resumir = useMutation({ mutationFn: () => api.resumoConversa(conversa.id), onSuccess: (r) => setNota(r.texto) })
 
   const transferir = useMutation({
     mutationFn: () =>
@@ -110,12 +111,22 @@ export function ModalTransferir({ conversa, aoFechar }: { conversa: ConversaDeta
       )}
 
       <label className="mt-4 block">
-        <span className="text-sm font-medium text-slate-700">Nota para quem recebe</span>
-        <span className="ml-1 text-xs text-slate-400">(só a equipe vê)</span>
+        <span className="flex items-center gap-1">
+          <span className="text-sm font-medium text-slate-700">Nota para quem recebe</span>
+          <span className="text-xs text-slate-400">(só a equipe vê)</span>
+          <button
+            type="button"
+            onClick={() => resumir.mutate()}
+            disabled={resumir.isPending}
+            className="ml-auto rounded-md px-2 py-0.5 text-xs font-medium text-violet-700 hover:bg-violet-50 disabled:opacity-50"
+          >
+            {resumir.isPending ? 'Resumindo…' : '✨ Preencher com o resumo da conversa'}
+          </button>
+        </span>
         <textarea
           value={nota}
           onChange={(e) => setNota(e.target.value)}
-          rows={2}
+          rows={nota.includes('\n') ? 5 : 2}
           placeholder="Ex.: quer parcelar o implante, já passei o valor da avaliação"
           className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm outline-none focus:border-zap-verde"
         />

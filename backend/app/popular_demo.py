@@ -135,14 +135,24 @@ def gerar_conversas(sessao: Session, cfg: Configuracoes, agora: datetime, sement
         else:
             if roteiro < 0.75:
                 diz("Quero falar com um atendente")
-            else:
-                diz(sem_resposta[0])
-                diz(aleatorio.choice(sem_resposta[1:]))
+            else:  # pergunta que a base não cobre, repetida: a IA passa para a equipe
+                duvida = aleatorio.randrange(len(sem_resposta))
+                diz(sem_resposta[duvida])
+                diz(sem_resposta[duvida])
             conversa = sessao.scalar(select(Conversa).where(Conversa.telefone == telefone))
             relogio.passar(aleatorio.uniform(1, 12))
             atendente = da_fila(conversa.fila_id)
             atendimento.assumir(conversa.id, atendente)
             relogio.passar(1)
+            avaliar = aleatorio.random()
+            if avaliar < 0.6:  # quem assume confere a última resposta da IA (👍 vira memória, 👎 vira pendência)
+                ultima_ia = sessao.scalars(
+                    select(Mensagem).where(Mensagem.conversa_id == conversa.id,
+                                           Mensagem.origem_resposta.in_(["groq", "simulado"]))
+                    .order_by(Mensagem.id.desc())
+                ).first()
+                if ultima_ia is not None:
+                    atendimento.avaliar_resposta(ultima_ia.id, "ERRADA" if avaliar < 0.07 else "CERTA", atendente.nome)
             if len(filas) > 1 and aleatorio.random() < 0.3:  # passou para outro setor
                 destino = aleatorio.choice([f for f in filas if f.id != conversa.fila_id])
                 atendimento.transferir(conversa.id, atendente, fila_id=destino.id,
@@ -151,6 +161,9 @@ def gerar_conversas(sessao: Session, cfg: Configuracoes, agora: datetime, sement
                 atendente = da_fila(destino.id)
                 atendimento.assumir(conversa.id, atendente)
                 relogio.passar(1)
+            if roteiro >= 0.75 and duvida < len(modelo.respostas_equipe_demo):
+                atendimento.responder_como_atendente(conversa.id, atendente, modelo.respostas_equipe_demo[duvida])
+                relogio.passar(2)
             atendimento.responder_como_atendente(conversa.id, atendente, proposta)
             relogio.passar(3)
             diz(aceite)

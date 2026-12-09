@@ -1,6 +1,6 @@
 import { useMemo, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { api } from '../../lib/api'
+import { api, type SugestaoCopiloto } from '../../lib/api'
 
 /**
  * Caixa de resposta: "Responder" vai para o WhatsApp do paciente; "Nota interna" fica só para a equipe.
@@ -16,6 +16,18 @@ export function Compositor({ conversaId, podeResponder, motivoBloqueio }: {
   const [modo, setModo] = useState<'responder' | 'nota'>(podeResponder ? 'responder' : 'nota')
   const [texto, setTexto] = useState('')
   const [indice, setIndice] = useState(0)
+  const [copiloto, setCopiloto] = useState<SugestaoCopiloto | null>(null)
+
+  const sugerir = useMutation({
+    mutationFn: () => api.sugerirResposta(conversaId),
+    onSuccess: (s) => {
+      setCopiloto(s)
+      if (s.texto) {
+        setModo('responder')
+        setTexto(s.texto)
+      }
+    },
+  })
 
   const enviar = useMutation({
     mutationFn: (t: string) => (modo === 'nota' ? api.nota(conversaId, t) : api.responder(conversaId, t)),
@@ -39,6 +51,7 @@ export function Compositor({ conversaId, podeResponder, motivoBloqueio }: {
     const valor = texto.trim()
     if (!valor || (modo === 'responder' && !podeResponder)) return
     setTexto('')
+    setCopiloto(null)
     enviar.mutate(valor)
   }
 
@@ -89,20 +102,40 @@ export function Compositor({ conversaId, podeResponder, motivoBloqueio }: {
       <div className="flex gap-1 px-3 pt-2 text-xs">
         <button
           onClick={() => setModo('responder')}
-          className={`rounded-md px-2 py-1 font-medium ${!nota ? 'bg-emerald-100 text-emerald-800' : 'text-slate-500 hover:bg-white/60'}`}
+          className={`rounded-md px-2 py-1 font-medium whitespace-nowrap ${!nota ? 'bg-emerald-100 text-emerald-800' : 'text-slate-500 hover:bg-white/60'}`}
         >
           Responder
         </button>
         <button
           onClick={() => setModo('nota')}
-          className={`rounded-md px-2 py-1 font-medium ${nota ? 'bg-amber-200 text-amber-900' : 'text-slate-500 hover:bg-slate-100'}`}
+          className={`rounded-md px-2 py-1 font-medium whitespace-nowrap ${nota ? 'bg-amber-200 text-amber-900' : 'text-slate-500 hover:bg-slate-100'}`}
         >
           Nota interna
         </button>
-        <span className="ml-auto self-center text-slate-400">
-          {nota ? 'Só a equipe vê' : 'Digite / para respostas rápidas · Shift+Enter quebra linha'}
+        {podeResponder && (
+          <button
+            onClick={() => sugerir.mutate()}
+            disabled={sugerir.isPending}
+            title="A IA escreve um rascunho com base na base de conhecimento. Você revisa antes de enviar."
+            className="rounded-md px-2 py-1 font-medium whitespace-nowrap text-violet-700 hover:bg-violet-50 disabled:opacity-50"
+          >
+            {sugerir.isPending ? 'Pensando…' : '✨ Sugerir resposta'}
+          </button>
+        )}
+        <span className="ml-auto hidden self-center text-right text-slate-400 sm:inline">
+          {nota ? 'Só a equipe vê' : 'Digite / para respostas rápidas'}
         </span>
       </div>
+      {copiloto && (
+        <div className="mx-3 mt-2 flex items-start gap-2 rounded-lg bg-violet-50 px-3 py-1.5 text-xs text-violet-900">
+          <span className="flex-1">
+            {copiloto.texto
+              ? <>✨ Rascunho para “{copiloto.pergunta}”{copiloto.fontes.length > 0 && <> · 📄 {copiloto.fontes.join(' · ')}</>}. Revise antes de enviar.</>
+              : <>✨ {copiloto.aviso}</>}
+          </span>
+          <button onClick={() => setCopiloto(null)} aria-label="Fechar sugestão" className="text-violet-500">✕</button>
+        </div>
+      )}
       {!nota && !podeResponder ? (
         <div className="px-3 py-3 text-center text-sm text-slate-500">{motivoBloqueio}</div>
       ) : (
@@ -114,7 +147,7 @@ export function Compositor({ conversaId, podeResponder, motivoBloqueio }: {
               setIndice(0)
             }}
             onKeyDown={tecla}
-            rows={2}
+            rows={texto.length > 110 || texto.includes('\n') ? 4 : 2}
             placeholder={nota ? 'Escreva um recado para a equipe…' : 'Escreva a resposta para o paciente…'}
             aria-label={nota ? 'Nota interna' : 'Resposta'}
             className={`flex-1 resize-none rounded-lg border px-3 py-2 text-sm outline-none ${

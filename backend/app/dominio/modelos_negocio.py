@@ -59,6 +59,8 @@ class ModeloNegocio:
     # Orientações para a IA: (título, instrução, palavras que disparam, fila para onde encaminhar ou None)
     orientacoes: tuple[tuple[str, str, tuple[str, ...], str | None], ...] = ()
     observacao_convertido: str = "Negócio fechado."
+    # O que a equipe responde a cada pergunta de sem_resposta_demo (vira sugestão de conteúdo)
+    respostas_equipe_demo: tuple[str, ...] = ()
     extras: dict = field(default_factory=dict)
 
 
@@ -338,6 +340,11 @@ MODELOS: dict[str, ModeloNegocio] = {
                         "Qual a garantia?", "Onde fica a loja?", "Quanto custa o metro linear?",
                         "Qual material vocês usam?", "Atendem minha cidade?"),
         sem_resposta_demo=("Vocês vendem colchão?", "Tem sofá retrátil?", "Fazem cortina ou persiana?"),
+        respostas_equipe_demo=(
+            "Colchão não vendemos, trabalhamos só com móveis planejados.",
+            "Sofá não fabricamos, mas fazemos o painel e o rack sob medida para combinar com o seu.",
+            "Cortina e persiana não, mas indicamos um parceiro que instala junto com os móveis.",
+        ),
         memorias_demo=("Qual o prazo de entrega?", "Qual a garantia?", "Quais as formas de pagamento?"),
         conversa_atendente=("Posso agendar a medição esta semana?", "Pode ser quinta de manhã",
                             "Combinado! Quinta às 10h. 😊"),
@@ -407,6 +414,13 @@ MODELOS: dict[str, ModeloNegocio] = {
                         "Como funciona o clareamento?", "Posso remarcar a consulta?"),
         sem_resposta_demo=("Vocês fazem harmonização facial?", "Tem plantão no domingo?",
                            "Fazem cirurgia de siso com sedação?"),
+        respostas_equipe_demo=(
+            "Fazemos sim! A harmonização (botox e preenchimento) é feita pela Dra. Helena. "
+            "Primeiro passa por uma avaliação gratuita para ver o que combina com você.",
+            "Aos domingos não abrimos, mas para urgência de dor temos plantão por telefone: (21) 4000-1234.",
+            "Fazemos sim. A extração de siso com sedação consciente é feita pelo Dr. Lucas, com avaliação e "
+            "raio-x antes.",
+        ),
         memorias_demo=("Vocês atendem convênio?", "Quanto custa a avaliação?", "Quais as formas de pagamento?"),
         conversa_atendente=("Tenho horário amanhã às 15h ou quinta às 9h. Qual prefere?", "Quinta às 9h",
                             "Agendado! Quinta às 9h com a Dra. Helena. 😊"),
@@ -516,6 +530,11 @@ MODELOS: dict[str, ModeloNegocio] = {
                         "Posso visitar o imóvel?", "Quais bairros vocês atendem?", "Quanto custa avaliar meu imóvel?"),
         sem_resposta_demo=("Vocês fazem temporada pelo Airbnb?", "Tem terreno rural?",
                            "Aceitam permuta com carro?"),
+        respostas_equipe_demo=(
+            "Temporada não, trabalhamos com locação a partir de 12 meses.",
+            "Rural não temos no momento, só terrenos urbanos em condomínio.",
+            "Permuta com carro depende do proprietário. Posso consultar no imóvel que você gostou.",
+        ),
         memorias_demo=("Preciso de fiador?", "Vocês ajudam com financiamento?", "Qual a comissão de venda?"),
         conversa_atendente=("Separei 3 opções no seu perfil. Podemos visitar no sábado de manhã?",
                             "Sábado às 10h está ótimo", "Combinado! Te encontro no primeiro imóvel às 10h. 😊"),
