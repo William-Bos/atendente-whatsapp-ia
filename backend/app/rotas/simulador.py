@@ -26,7 +26,7 @@ def conversa_do_telefone(telefone: str, sessao: SessaoDep, atendimento: Atendime
 
 @rotas.delete("/conversas/{telefone}", status_code=204)
 def recomecar(telefone: str, sessao: SessaoDep):
-    """Apaga conversa e lead do telefone, para recomeçar a demonstração do zero."""
+    """Apaga conversa e lead do telefone, para recomeçar o teste do zero."""
     conversa = sessao.scalar(select(Conversa).where(Conversa.telefone == telefone))
     if conversa is None:
         raise HTTPException(404, "Conversa não encontrada.")

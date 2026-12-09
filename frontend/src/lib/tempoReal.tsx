@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
+import { useSessao } from './sessao'
 
 type Status = 'conectando' | 'ao-vivo' | 'offline' | 'consulta'
 const Contexto = createContext<Status>('conectando')
@@ -17,6 +18,7 @@ const SO_CONSULTA = import.meta.env.VITE_TEMPO_REAL === 'consulta' || location.h
 const INTERVALO_CONSULTA = 2000
 export function ProvedorTempoReal({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient()
+  const { token } = useSessao()
   const [status, setStatus] = useState<Status>('conectando')
   const tentativas = useRef(0)
 
@@ -31,6 +33,7 @@ export function ProvedorTempoReal({ children }: { children: ReactNode }) {
       setStatus('consulta')
       return
     }
+    if (!token) return
     let ws: WebSocket | null = null
     let conectouAlgumaVez = false
     let timer: number | undefined
@@ -38,7 +41,7 @@ export function ProvedorTempoReal({ children }: { children: ReactNode }) {
 
     function conectar() {
       const protocolo = location.protocol === 'https:' ? 'wss' : 'ws'
-      ws = new WebSocket(`${protocolo}://${location.host}/api/ws`)
+      ws = new WebSocket(`${protocolo}://${location.host}/api/ws?token=${encodeURIComponent(token!)}`)
       ws.onopen = () => {
         conectouAlgumaVez = true
         tentativas.current = 0
@@ -52,10 +55,13 @@ export function ProvedorTempoReal({ children }: { children: ReactNode }) {
           if (evento.telefone) queryClient.invalidateQueries({ queryKey: ['simulador', evento.telefone] })
         } else if (evento.tipo === 'conversa') {
           queryClient.invalidateQueries({ queryKey: ['conversas'] })
+          queryClient.invalidateQueries({ queryKey: ['contagem'] })
           queryClient.invalidateQueries({ queryKey: ['conversa', evento.conversa.id] })
           queryClient.invalidateQueries({ queryKey: ['simulador', evento.conversa.telefone] })
           queryClient.invalidateQueries({ queryKey: ['leads'] })
           queryClient.invalidateQueries({ queryKey: ['metricas'] })
+        } else if (evento.tipo === 'equipe') {
+          for (const chave of ['equipe', 'filas', 'eu', 'contagem']) queryClient.invalidateQueries({ queryKey: [chave] })
         } else {
           queryClient.invalidateQueries()
         }
@@ -78,7 +84,7 @@ export function ProvedorTempoReal({ children }: { children: ReactNode }) {
       window.clearTimeout(timer)
       ws?.close()
     }
-  }, [queryClient])
+  }, [queryClient, token])
 
   return <Contexto.Provider value={status}>{children}</Contexto.Provider>
 }

@@ -36,7 +36,7 @@ export function Celular({ telefone, nomeCliente, nomeLoja, textoSugerido }: Prop
     },
   })
 
-  const mensagens = (conversa.data?.mensagens ?? []).filter((m) => m.autor !== 'SISTEMA')
+  const mensagens = (conversa.data?.mensagens ?? []).filter((m) => m.autor !== 'SISTEMA' && m.autor !== 'NOTA')
   const ultimaComOpcoes = [...mensagens].reverse().find((m) => m.autor !== 'CLIENTE')
   const estado = conversa.data?.estado
   const atendente = estado === 'HUMANO' ? conversa.data?.atendente : null

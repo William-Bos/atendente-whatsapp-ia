@@ -72,7 +72,7 @@ FAQS_MOVEIS = [
      "Por aqui, a assistente virtual responde 24 horas.",
      ["horario", "horarios", "abre", "fecha", "funcionamento", "aberto", "sabado", "domingo", "expediente"]),
     ("Onde fica a loja?",
-     "Nosso showroom fica na *Av. das Palmeiras, 1200 – Centro* (endereço fictício desta demonstração). "
+     "Nosso showroom fica na *Av. das Palmeiras, 1200 – Centro*. "
      "Tem estacionamento para clientes.",
      ["endereco", "onde fica", "localizacao", "showroom", "loja fisica", "visitar", "estacionamento"]),
     ("O orçamento é gratuito?",
@@ -156,11 +156,11 @@ FAQS_CLINICA = [
      "Por aqui, a assistente virtual responde 24 horas.",
      ["horario", "horarios", "abre", "fecha", "funcionamento", "aberto", "sabado", "domingo", "expediente"]),
     ("Onde fica a clínica?",
-     "Ficamos na *Rua das Acácias, 450 – sala 302, Centro* (endereço fictício desta demonstração), "
+     "Ficamos na *Rua das Acácias, 450 – sala 302, Centro*, "
      "com estacionamento conveniado no prédio.",
      ["endereco", "onde fica", "localizacao", "clinica fica", "estacionamento", "como chego"]),
     ("Vocês atendem convênio?",
-     "Atendemos os convênios *OdontoBem*, *SorriPlan* e *DentalVida* (nomes fictícios). "
+     "Atendemos os convênios *OdontoBem*, *SorriPlan* e *DentalVida*. "
      "Para quem não tem convênio, temos preços de tabela e parcelamento.",
      ["convenio", "convenios", "plano", "plano odontologico", "carteirinha", "cobertura"]),
     ("Quanto custa a avaliação?",
@@ -232,7 +232,7 @@ FAQS_IMOBILIARIA = [
      "Visitas aos imóveis também podem ser marcadas no fim de semana.",
      ["horario", "horarios", "abre", "fecha", "funcionamento", "aberto", "sabado", "domingo", "expediente"]),
     ("Onde fica a imobiliária?",
-     "Nosso escritório fica na *Av. Brasil, 890 – Centro* (endereço fictício desta demonstração).",
+     "Nosso escritório fica na *Av. Brasil, 890 – Centro*.",
      ["endereco", "onde fica", "localizacao", "escritorio", "imobiliaria fica"]),
     ("Quais documentos preciso para alugar?",
      "Para alugar, pedimos *RG, CPF, comprovante de renda* (cerca de 3 vezes o valor do aluguel) e "
@@ -264,7 +264,7 @@ FAQS_IMOBILIARIA = [
      ["pet", "pets", "cachorro", "gato", "animal", "animais"]),
     ("Quais bairros vocês atendem?",
      "Trabalhamos com imóveis em toda a cidade e região, com mais opções no *Centro*, *Jardim América* e "
-     "*Vila Nova* (bairros fictícios).",
+     "*Vila Nova*.",
      ["bairro", "bairros", "regiao", "cidade", "atendem", "zona", "perto"]),
 ]
 

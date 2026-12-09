@@ -24,17 +24,23 @@ export function SimuladorPage() {
     onSuccess: () => queryClient.invalidateQueries(),
   })
 
-  const c = conversa.data
+  // A linha do tempo vem do painel (o endpoint do simulador mostra só o que o paciente vê)
+  const painel = useQuery({
+    queryKey: ['conversa', conversa.data?.id],
+    queryFn: () => api.conversa(conversa.data!.id),
+    enabled: !!conversa.data?.id,
+  })
+  const c = conversa.data && painel.data ? painel.data : conversa.data
   const interesses = config.data?.interesses ?? {}
 
   return (
     <div className="grid gap-6 lg:grid-cols-[250px_380px_1fr]">
       <div className="space-y-3">
         <div>
-          <h1 className="text-xl font-semibold">Simulador</h1>
+          <h1 className="text-xl font-semibold">Simulador de WhatsApp</h1>
           <p className="text-sm text-slate-500">
-            Você faz o papel do cliente, com o painel “por trás da conversa” ao lado. Abra <Link to="/atendimento" className="text-zap-verde underline">Conversas</Link>{' '}
-            em outra aba para ver tudo chegar em tempo real.
+            Teste o atendimento sem um número real: você escreve como o paciente e acompanha ao lado o que acontece. Abra{' '}
+            <Link to="/atendimento" className="text-zap-verde underline">Conversas</Link> em outra aba para ver tudo chegar na hora.
           </p>
         </div>
         {clientes.map((cliente, i) => (
@@ -107,7 +113,8 @@ export function SimuladorPage() {
                 <div className="flex items-center gap-2">
                   <EtiquetaEstado estado={c.estado} />
                   {c.posicaoFila && <span className="text-slate-600">{c.posicaoFila}º da fila</span>}
-                  {c.atendente && <span className="text-slate-600">com {c.atendente}</span>}
+                  {c.atendente && <span className="text-slate-600">com {c.atendente.nome}</span>}
+                  {c.fila && c.estado !== 'BOT' && <span className="text-slate-600">· fila {c.fila.nome}</span>}
                 </div>
                 {c.motivoFila && <div className="text-slate-600">Motivo: {ROTULO_MOTIVO[c.motivoFila]}</div>}
                 <Link to={`/atendimento/${c.id}`} className="inline-block text-zap-verde underline">
@@ -115,7 +122,7 @@ export function SimuladorPage() {
                 </Link>
               </div>
               <div className="space-y-1.5 text-sm">
-                <div className="text-xs font-medium tracking-wide text-slate-400 uppercase">Lead registrado</div>
+                <div className="text-xs font-medium tracking-wide text-slate-400 uppercase">Contato registrado</div>
                 <div className="font-medium">{c.lead.nome ?? 'Sem nome'}</div>
                 <div className="text-slate-600">
                   Interesse: {c.lead.interesse ? interesses[c.lead.interesse] : <em className="text-slate-400">não informado</em>}
@@ -144,7 +151,8 @@ export function SimuladorPage() {
                     <EtiquetaEstado estado={e.de} /> → <EtiquetaEstado estado={e.para} />{' '}
                     <span className="text-slate-600">
                       {ROTULO_MOTIVO[e.motivo]}
-                      {e.atendente && ` (${e.atendente})`}
+                      {e.fila && e.para !== 'BOT' && ` · ${e.fila}`}
+                      {(e.paraAtendente || e.atendente) && ` (${e.paraAtendente ?? e.atendente})`}
                     </span>
                   </span>
                 </li>
@@ -157,10 +165,10 @@ export function SimuladorPage() {
           <ul className="list-disc space-y-1 py-3 pr-4 pl-8 text-sm text-slate-600">
             <li>Busca a resposta na base de conhecimento (perguntas frequentes e documentos) e responde citando a fonte ({config.data?.provedorIa === 'groq' ? 'modelos open source via Groq' : 'provedor simulado'}).</li>
             <li>Pergunta parecida com uma resposta já aprovada sai direto da memória, sem chamar a IA.</li>
-            <li>Pediu para falar com uma pessoa: vai direto para a fila.</li>
+            <li>Pediu para falar com uma pessoa: vai para a fila do setor certo e, se alguém da fila está disponível, já é distribuída.</li>
             <li>Não soube responder duas vezes seguidas: chama um humano em vez de inventar.</li>
             <li>Fora do horário ({config.data?.horarioAtendimento}), avisa quando o time volta.</li>
-            <li>Nome e interesse citados na conversa viram dados do lead.</li>
+            <li>Nome e interesse citados na conversa viram dados do contato.</li>
           </ul>
         </Cartao>
       </div>

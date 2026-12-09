@@ -201,7 +201,8 @@ def gerar_conversas(sessao: Session, cfg: Configuracoes, agora: datetime, sement
             atendimento.responder_como_atendente(conversa.id, dono, proposta)
             relogio.passar(2)
             diz(aceite)
-            etiquetar(atendimento, conversa, 1)
+            if etiquetas:  # etiquetas de quem está começando: primeira consulta, orçamento, convênio
+                atendimento.definir_etiquetas(conversa.id, [etiquetas[j % min(3, len(etiquetas))].id])
             if j == 1 and outra is not None:  # mandou para outro setor com uma nota
                 atendimento.transferir(conversa.id, dono, fila_id=outra.id,
                                        nota="Quer saber valores e parcelamento. Já passei o horário da avaliação.")
@@ -213,4 +214,4 @@ def gerar_conversas(sessao: Session, cfg: Configuracoes, agora: datetime, sement
 
 
 if __name__ == "__main__":
-    print(f"{popular()} conversas de demonstração criadas.")
+    print(f"{popular()} conversas de exemplo criadas.")

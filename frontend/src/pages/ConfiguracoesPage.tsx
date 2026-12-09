@@ -1,7 +1,9 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, type InteresseNegocio, type Negocio, type NegocioSalvo } from '../lib/api'
+import { useSearchParams } from 'react-router-dom'
 import { Cartao } from '../components/Etiquetas'
+import { AbaEtiquetas, AbaRespostasRapidas } from '../components/configuracoes/AbasEquipe'
 import { TextoWhatsApp } from '../components/TextoWhatsApp'
 
 const DIAS = ['Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado', 'Domingo']
@@ -22,7 +24,6 @@ function paraFormulario(n: NegocioSalvo): Formulario {
     perguntaMenu: n.perguntaMenu,
     respostaInteresse: n.respostaInteresse,
     expediente: n.expediente,
-    atendentes: n.atendentes,
     interesses: n.interesses.map((i) => ({ codigo: i.codigo, rotulo: i.rotulo, palavras: i.palavras.join(', ') })),
   }
 }
@@ -36,9 +37,17 @@ function paraApi(f: Formulario): Negocio {
   return { ...f, interesses }
 }
 
+const ABAS = [
+  { id: 'perfil', rotulo: 'Perfil e horário' },
+  { id: 'etiquetas', rotulo: 'Etiquetas' },
+  { id: 'respostas', rotulo: 'Respostas rápidas' },
+] as const
+
 export function ConfiguracoesPage() {
   const negocio = useQuery({ queryKey: ['negocio'], queryFn: api.negocio })
   const [form, setForm] = useState<Formulario | null>(null)
+  const [parametros, setParametros] = useSearchParams()
+  const aba = parametros.get('aba') ?? 'perfil'
 
   useEffect(() => {
     if (negocio.data) setForm(paraFormulario(negocio.data))
@@ -47,89 +56,25 @@ export function ConfiguracoesPage() {
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="text-xl font-semibold">Configurações do negócio</h1>
-        <p className="text-sm text-slate-500">
-          O mesmo atendente serve para qualquer negócio: escolha um modelo pronto ou ajuste nome, horário, atendentes,
-          o que o cliente procura e o tom de voz da IA.
-        </p>
+        <h1 className="text-xl font-semibold">Configurações</h1>
+        <p className="text-sm text-slate-500">Como a clínica se apresenta, horário de atendimento, etiquetas e textos prontos da equipe.</p>
       </div>
-
-      <ModelosProntos />
-
-      {form && negocio.data && <FormularioNegocio form={form} setForm={setForm} salvo={negocio.data} />}
-    </div>
-  )
-}
-
-function ModelosProntos() {
-  const queryClient = useQueryClient()
-  const modelos = useQuery({ queryKey: ['modelos-negocio'], queryFn: api.modelosNegocio })
-  const [confirmando, setConfirmando] = useState<string | null>(null)
-  const [exemplos, setExemplos] = useState(true)
-  const aplicar = useMutation({
-    mutationFn: (codigo: string) => api.aplicarModelo(codigo, exemplos),
-    onSuccess: () => {
-      setConfirmando(null)
-      queryClient.invalidateQueries()
-    },
-  })
-
-  return (
-    <Cartao titulo="Modelos prontos">
-      <div className="grid gap-3 p-4 md:grid-cols-3">
-        {modelos.data?.map((m) => (
-          <div
-            key={m.codigo}
-            className={`flex flex-col rounded-xl border p-4 ${m.atual ? 'border-zap-verde ring-1 ring-zap-verde' : 'border-slate-200'}`}
+      <div className="flex gap-1 border-b border-slate-200">
+        {ABAS.map((a) => (
+          <button
+            key={a.id}
+            onClick={() => setParametros(a.id === 'perfil' ? {} : { aba: a.id }, { replace: true })}
+            className={`-mb-px border-b-2 px-3 py-2 text-sm ${aba === a.id ? 'border-zap-verde font-semibold' : 'border-transparent text-slate-500 hover:text-slate-700'}`}
           >
-            <div className="flex items-start justify-between gap-2">
-              <div className="flex items-center gap-2.5">
-                <span className="text-2xl" aria-hidden>{m.emoji}</span>
-                <div>
-                  <div className="font-semibold">{m.titulo}</div>
-                  <div className="text-xs text-slate-500">{m.nome}</div>
-                </div>
-              </div>
-              {m.atual && <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-medium text-emerald-800">Em uso</span>}
-            </div>
-            <p className="mt-2 flex-1 text-sm text-slate-600">{m.descricao}</p>
-
-            {confirmando === m.codigo ? (
-              <div className="mt-3 space-y-2 rounded-lg bg-amber-50 p-3 text-sm">
-                <p className="text-amber-900">
-                  Isso troca perguntas frequentes, documentos e configurações, e apaga conversas, leads, memória e
-                  pendências atuais.
-                </p>
-                <label className="flex items-center gap-2 text-slate-700">
-                  <input type="checkbox" checked={exemplos} onChange={(e) => setExemplos(e.target.checked)} />
-                  Gerar uma semana de conversas de exemplo
-                </label>
-                <div className="flex gap-2">
-                  <button
-                    onClick={() => aplicar.mutate(m.codigo)}
-                    disabled={aplicar.isPending}
-                    className="rounded-md bg-zap-verde px-3 py-1.5 font-medium text-white hover:bg-zap-verde-escuro disabled:opacity-60"
-                  >
-                    {aplicar.isPending ? 'Aplicando…' : 'Confirmar'}
-                  </button>
-                  <button onClick={() => setConfirmando(null)} className="rounded-md px-3 py-1.5 text-slate-600 hover:bg-white">
-                    Cancelar
-                  </button>
-                </div>
-                {aplicar.isError && <p className="text-red-700">{aplicar.error.message}</p>}
-              </div>
-            ) : (
-              <button
-                onClick={() => setConfirmando(m.codigo)}
-                className="mt-3 self-start rounded-md border border-slate-300 px-3 py-1.5 text-sm font-medium hover:border-zap-verde hover:text-zap-verde"
-              >
-                {m.atual ? 'Recomeçar com este modelo' : 'Usar este modelo'}
-              </button>
-            )}
-          </div>
+            {a.rotulo}
+          </button>
         ))}
       </div>
-    </Cartao>
+
+      {aba === 'perfil' && form && negocio.data && <FormularioNegocio form={form} setForm={setForm} salvo={negocio.data} />}
+      {aba === 'etiquetas' && <AbaEtiquetas />}
+      {aba === 'respostas' && <AbaRespostasRapidas />}
+    </div>
   )
 }
 
@@ -143,7 +88,6 @@ function FormularioNegocio({
   salvo: NegocioSalvo
 }) {
   const queryClient = useQueryClient()
-  const [novoAtendente, setNovoAtendente] = useState('')
   const salvar = useMutation({
     mutationFn: () => api.salvarNegocio(paraApi(form)),
     onSuccess: () => queryClient.invalidateQueries(),
@@ -181,7 +125,7 @@ function FormularioNegocio({
             <Campo rotulo="Segmento" dica="Ajuda a IA a entender o contexto.">
               <input value={form.segmento} onChange={(e) => muda('segmento', e.target.value)} className={ENTRADA} maxLength={80} />
             </Campo>
-            <Campo rotulo="Como o atendente se apresenta" dica={`“Aqui é ${form.atendentes[0] ?? 'Ana'}, ${form.cargoAtendente} da ${form.nome}”`}>
+            <Campo rotulo="Como o atendente se apresenta" dica={`“Aqui é Fernanda, ${form.cargoAtendente} da ${form.nome}”`}>
               <input value={form.cargoAtendente} onChange={(e) => muda('cargoAtendente', e.target.value)} className={ENTRADA} maxLength={40} />
             </Campo>
             <Campo rotulo="Emoji da saudação">
@@ -269,52 +213,6 @@ function FormularioNegocio({
             </div>
           </Cartao>
 
-          <Cartao titulo="Atendentes">
-            <div className="space-y-3 p-4">
-              <div className="flex flex-wrap gap-2">
-                {form.atendentes.map((a) => (
-                  <span key={a} className="flex items-center gap-1 rounded-full bg-slate-100 py-1 pr-1 pl-3 text-sm">
-                    {a}
-                    <button
-                      type="button"
-                      onClick={() => muda('atendentes', form.atendentes.filter((x) => x !== a))}
-                      className="rounded-full px-1.5 text-slate-400 hover:bg-red-100 hover:text-red-600"
-                      aria-label={`Remover ${a}`}
-                    >
-                      ×
-                    </button>
-                  </span>
-                ))}
-              </div>
-              <div className="flex gap-2">
-                <input
-                  value={novoAtendente}
-                  onChange={(e) => setNovoAtendente(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
-                      e.preventDefault()
-                      if (novoAtendente.trim()) muda('atendentes', [...form.atendentes, novoAtendente.trim()])
-                      setNovoAtendente('')
-                    }
-                  }}
-                  placeholder="Nome do atendente"
-                  aria-label="Nome do novo atendente"
-                  className={ENTRADA}
-                  maxLength={40}
-                />
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (novoAtendente.trim()) muda('atendentes', [...form.atendentes, novoAtendente.trim()])
-                    setNovoAtendente('')
-                  }}
-                  className="rounded-md border border-slate-300 px-3 text-sm hover:border-zap-verde"
-                >
-                  Adicionar
-                </button>
-              </div>
-            </div>
-          </Cartao>
         </div>
 
         <Cartao titulo="Mensagens do bot">

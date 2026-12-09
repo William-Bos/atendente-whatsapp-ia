@@ -10,7 +10,10 @@ export function LeadsPage() {
   const config = useQuery({ queryKey: ['config'], queryFn: api.config, staleTime: Infinity })
   const metricas = useQuery({ queryKey: ['metricas'], queryFn: api.metricas })
   const leads = useQuery({ queryKey: ['leads'], queryFn: api.leads })
-  const conversas = useQuery({ queryKey: ['conversas'], queryFn: api.conversas })
+  const conversas = useQuery({
+    queryKey: ['conversas', 'todas-e-encerradas'],
+    queryFn: async () => [...(await api.conversas({ caixa: 'todas' })), ...(await api.conversas({ caixa: 'encerradas' }))],
+  })
   const [filtro, setFiltro] = useState<StatusLead | ''>('')
 
   const conversaPorTelefone = useMemo(
