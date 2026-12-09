@@ -31,9 +31,9 @@ export function SimuladorPage() {
     <div className="grid gap-6 lg:grid-cols-[250px_380px_1fr]">
       <div className="space-y-3">
         <div>
-          <h1 className="text-lg font-semibold">Simulador de WhatsApp</h1>
+          <h1 className="text-xl font-semibold">Simulador</h1>
           <p className="text-sm text-slate-500">
-            Você é o cliente. Abra o <Link to="/atendimento" className="text-zap-verde underline">painel de atendimento</Link>{' '}
+            Você faz o papel do cliente, com o painel “por trás da conversa” ao lado. Abra <Link to="/atendimento" className="text-zap-verde underline">Conversas</Link>{' '}
             em outra aba para ver tudo chegar em tempo real.
           </p>
         </div>
@@ -127,7 +127,7 @@ export function SimuladorPage() {
         </Cartao>
 
         {c && (
-          <Cartao titulo="Máquina de estados">
+          <Cartao titulo="Linha do tempo da conversa">
             <ol className="space-y-2 p-4 text-sm">
               <li className="flex gap-3">
                 <span className="w-12 shrink-0 text-xs text-slate-400">{hora(c.lead.criadoEm)}</span>

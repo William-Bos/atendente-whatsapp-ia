@@ -37,7 +37,9 @@ export function AtendimentoPage() {
   const naFila = lista.filter((c) => c.estado === 'FILA').length
 
   return (
-    <div className="grid h-[calc(100vh-7.5rem)] min-h-[600px] gap-4 lg:grid-cols-[330px_1fr_300px]">
+    // Consulta de contêiner: com o celular de teste aberto ao lado, a ficha do contato some e a conversa não espreme
+    <div className="@container">
+    <div className="grid h-[calc(100vh-3rem)] min-h-[600px] gap-4 @2xl:grid-cols-[260px_1fr] @6xl:grid-cols-[330px_1fr_300px]">
       <div className="flex min-h-0 flex-col rounded-xl border border-slate-200 bg-white shadow-sm">
         <div className="space-y-2 border-b border-slate-100 p-3">
           <label className="flex items-center gap-2 text-sm">
@@ -88,17 +90,15 @@ export function AtendimentoPage() {
           <div>
             <p className="mb-1 text-base font-medium text-slate-700">Escolha uma conversa</p>
             <p>
-              As conversas chegam em tempo real. Para gerar movimento, use o{' '}
-              <Link to="/simulador" className="text-zap-verde underline">
-                simulador
-              </Link>{' '}
-              e peça para falar com um atendente.
+              As conversas chegam aqui na hora. Para testar, clique em <strong>Testar como cliente</strong> e peça
+              para falar com um atendente.
             </p>
           </div>
         </div>
       )}
 
-      {selecionada ? <PainelLead id={selecionada} /> : <div />}
+      <div className="hidden min-h-0 @6xl:block">{selecionada && <PainelLead id={selecionada} />}</div>
+    </div>
     </div>
   )
 }
@@ -362,7 +362,7 @@ function PainelLead({ id }: { id: number }) {
 
   return (
     <div className="space-y-4 overflow-y-auto">
-      <Cartao titulo="Lead">
+      <Cartao titulo="Contato">
         <div className="space-y-3 p-4 text-sm">
           <div>
             <div className="font-semibold">{lead.nome ?? 'Sem nome'}</div>

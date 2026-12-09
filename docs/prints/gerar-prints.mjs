@@ -29,6 +29,11 @@ async function diz(texto) {
   await espera(900)
 }
 
+// Início, como o visitante vê na primeira vez (com o guia de 1 minuto)
+await page.goto(`${BASE}/inicio`)
+await espera(1500)
+await page.screenshot({ path: `${PASTA}/00-inicio.png` })
+
 await page.goto(`${BASE}/simulador`)
 await espera(800)
 
@@ -75,7 +80,7 @@ await page.screenshot({ path: `${PASTA}/03-atendimento.png` })
 
 await page.goto(`${BASE}/leads`)
 await espera(1200)
-await page.screenshot({ path: `${PASTA}/04-leads-metricas.png`, fullPage: true })
+await page.screenshot({ path: `${PASTA}/04-leads-metricas.png` })
 
 await page.goto(`${BASE}/conhecimento?aba=testar`)
 await espera(800)
@@ -83,6 +88,8 @@ await page.getByRole('button', { name: 'O que é a base de conhecimento' }).clic
 await page.getByLabel('Pergunta de teste').fill('Vocês fazem porta de correr de vidro no closet?')
 await page.getByRole('button', { name: 'Perguntar' }).click()
 await espera(1000)
+await page.getByText('De onde a IA tirou a resposta').click()
+await espera(400)
 await page.screenshot({ path: `${PASTA}/05-base-conhecimento.png` })
 
 await page.goto(`${BASE}/conhecimento?aba=memoria`)
@@ -92,6 +99,16 @@ await page.screenshot({ path: `${PASTA}/06-memoria.png` })
 await page.goto(`${BASE}/conhecimento?aba=pendencias`)
 await espera(800)
 await page.screenshot({ path: `${PASTA}/07-pendencias.png` })
+
+// Testar como cliente: o celular ao lado do painel, na conversa que a Ana assumiu
+const rafael = await (await fetch(`${BASE}/api/simulador/conversas/5511987650002`)).json()
+await page.goto(`${BASE}/atendimento/${rafael.id}`)
+await espera(1000)
+await page.getByRole('button', { name: 'Testar como cliente' }).click()
+await page.getByRole('button', { name: 'Rafael', exact: true }).click()
+await espera(1200)
+await page.screenshot({ path: `${PASTA}/10-testar-como-cliente.png` })
+await page.getByRole('button', { name: 'Fechar', exact: true }).click()
 
 // Um sistema, qualquer negócio: tela de configurações e o mesmo atendimento como clínica
 await page.goto(`${BASE}/configuracoes`)

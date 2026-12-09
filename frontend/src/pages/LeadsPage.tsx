@@ -33,13 +33,13 @@ export function LeadsPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-lg font-semibold">Leads e métricas</h1>
-        <p className="text-sm text-slate-500">Cada cliente que escreve vira um lead. Os números atualizam em tempo real.</p>
+        <h1 className="text-xl font-semibold">Contatos</h1>
+        <p className="text-sm text-slate-500">Todo cliente que escreve no WhatsApp vira um contato, com telefone e o que procura. Acompanhe quem virou cliente.</p>
       </div>
 
       {m && (
         <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
-          <Indicador rotulo="Leads" valor={m.totalLeads} detalhe={`${m.leadsHoje} hoje`} />
+          <Indicador rotulo="Contatos" valor={m.totalLeads} detalhe={`${m.leadsHoje} hoje`} />
           <Indicador
             rotulo="Conversão"
             valor={percentual(m.taxaConversao)}
@@ -66,7 +66,7 @@ export function LeadsPage() {
 
       {m && (
         <div className="grid gap-4 lg:grid-cols-2">
-          <Cartao titulo="Leads por dia (últimos 7 dias)">
+          <Cartao titulo="Novos contatos por dia (últimos 7 dias)">
             <BarrasVerticais
               dados={m.leadsPorDia.map((d) => ({
                 rotulo: new Date(`${d.dia}T12:00:00`).toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit' }),
@@ -74,14 +74,14 @@ export function LeadsPage() {
               }))}
             />
           </Cartao>
-          <Cartao titulo="Leads por interesse">
+          <Cartao titulo="O que os clientes procuram">
             <BarrasHorizontais dados={m.leadsPorInteresse.map((i) => ({ rotulo: i.rotulo, valor: i.leads }))} />
           </Cartao>
         </div>
       )}
 
       <Cartao
-        titulo={`Leads (${visiveis.length})`}
+        titulo={`Lista de contatos (${visiveis.length})`}
         acao={
           <select
             value={filtro}

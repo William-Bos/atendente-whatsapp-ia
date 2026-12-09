@@ -10,7 +10,9 @@ A IA usa modelos **open source (Llama) pela API da Groq**. Sem chave, o projeto 
 
 **Demo online:** https://atendente-whatsapp-ia-front.vercel.app (com IA da Groq; o primeiro acesso pode levar alguns segundos)
 
-![Simulador de WhatsApp com o painel "por trás da conversa"](docs/prints/01-simulador.png)
+![Início do painel: resumo do atendimento e guia para testar em 1 minuto](docs/prints/00-inicio.png)
+
+**Como testar:** clique em *Testar como cliente* no menu. O celular abre ao lado do painel: pergunte algo, peça um atendente e veja a conversa chegar em *Conversas*.
 
 ## O que mostra
 
@@ -30,6 +32,10 @@ A IA usa modelos **open source (Llama) pela API da Groq**. Sem chave, o projeto 
 | Dono sem números | Métricas: leads por dia e por interesse, % resolvido só pela IA, espera média na fila, motivos de transferência |
 
 ## Telas
+
+| Testar como cliente, com o painel ao lado | Simulador com o que acontece por trás |
+| --- | --- |
+| ![Testar como cliente](docs/prints/10-testar-como-cliente.png) | ![Simulador](docs/prints/01-simulador.png) |
 
 | Painel de atendimento em tempo real | IA não sabe e transfere |
 | --- | --- |
@@ -221,7 +227,7 @@ backend/app/
   popular_demo.py gera conversas fictícias
 backend/migracoes/  Alembic: esquema e base de conhecimento inicial
 frontend/src/
-  pages/          Simulador, Atendimento, Leads, Base de conhecimento, Configurações
+  pages/          Início, Conversas, Contatos, Base de conhecimento, Configurações, Simulador
   components/     celular do simulador, avaliação 👍/👎, abas da base de conhecimento
   lib/            cliente da API, tempo real, formatação
 docs/prints/      prints do README (gerados com Playwright: gerar-prints.mjs)

@@ -47,7 +47,7 @@ export function ConfiguracoesPage() {
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="text-lg font-semibold">Configurações do negócio</h1>
+        <h1 className="text-xl font-semibold">Configurações do negócio</h1>
         <p className="text-sm text-slate-500">
           O mesmo atendente serve para qualquer negócio: escolha um modelo pronto ou ajuste nome, horário, atendentes,
           o que o cliente procura e o tom de voz da IA.

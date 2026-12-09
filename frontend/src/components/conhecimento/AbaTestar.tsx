@@ -56,8 +56,8 @@ export function AbaTestar() {
     <div className="grid gap-6 lg:grid-cols-[1fr_1fr]">
       <div className="space-y-3">
         <p className="text-sm text-slate-500">
-          Pergunte como se fosse um cliente. Você vê a resposta, de onde ela veio e o que a busca achou. Marque se está
-          certa: as aprovadas vão para a memória.
+          Pergunte como se fosse um cliente e veja a resposta e de onde ela veio. Se estiver certa, aprove: a IA guarda
+          e responde igual da próxima vez.
         </p>
         <form onSubmit={enviar} className="flex gap-2">
           <input
@@ -110,15 +110,17 @@ export function AbaTestar() {
               />
             )}
             {r.intencao === 'nao_sei' && (
-              <p className="text-xs text-amber-800">Esta pergunta foi para as pendências quando um cliente a fizer. Ensine pela aba Pendências.</p>
+              <p className="text-xs text-amber-800">Quando um cliente fizer esta pergunta, ela aparece em “Sem resposta” para você ensinar.</p>
             )}
           </div>
         )}
       </div>
 
-      <div className="space-y-2">
-        <h3 className="text-sm font-semibold text-slate-700">O que a busca encontrou nos documentos</h3>
-        {!r && <p className="text-sm text-slate-500">Faça uma pergunta para ver os trechos mais relevantes.</p>}
+      <details className="group space-y-2 self-start">
+        <summary className="cursor-pointer text-sm font-semibold text-slate-700 select-none">
+          De onde a IA tirou a resposta <span className="font-normal text-slate-400">(detalhes)</span>
+        </summary>
+        {!r && <p className="text-sm text-slate-500">Faça uma pergunta para ver os trechos dos documentos que a IA consultou.</p>}
         {r && r.trechos.length === 0 && <p className="text-sm text-slate-500">Nenhum trecho com essas palavras.</p>}
         {r?.trechos.map((t, i) => (
           <div key={t.id} className="rounded-xl border border-slate-200 bg-white p-3 text-sm shadow-sm">
@@ -127,7 +129,7 @@ export function AbaTestar() {
                 #{i + 1} · {t.documento}
               </span>
               <span className="flex items-center gap-1.5 text-slate-500" title="Quanto das palavras importantes da pergunta aparece no trecho">
-                cobre {Math.round(t.cobertura * 100)}% da pergunta
+                {Math.round(t.cobertura * 100)}% da pergunta
                 <span className="inline-block h-1.5 w-16 rounded-full bg-slate-100">
                   <span className="block h-1.5 rounded-full bg-zap-verde" style={{ width: `${t.cobertura * 100}%` }} />
                 </span>
@@ -136,7 +138,7 @@ export function AbaTestar() {
             <p className="line-clamp-4 whitespace-pre-line text-slate-600">{t.texto}</p>
           </div>
         ))}
-      </div>
+      </details>
     </div>
   )
 }
