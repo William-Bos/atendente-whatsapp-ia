@@ -1,8 +1,8 @@
-"""Gera uma semana de conversas fictícias para o painel não começar vazio.
+"""Gera uma semana de conversas para o painel não começar vazio.
 
-Usa o roteiro do modelo de negócio atual (móveis, clínica ou imobiliária) e
-roda os mesmos fluxos do atendimento de verdade (IA simulada, fila, atendentes),
-só que com o relógio voltado no tempo. Uso: `python -m app.popular_demo`.
+Usa o roteiro do modelo de negócio atual e roda os mesmos fluxos do atendimento
+de verdade (IA simulada, filas, distribuição, transferências, etiquetas), só que
+com o relógio voltado no tempo. Uso: `python -m app.popular_demo`.
 Telefones começam com 552199, para não misturar com os clientes do simulador.
 """
 
@@ -17,9 +17,21 @@ from app.db import SessaoLocal
 from app.dominio.leads import StatusLead
 from app.dominio.modelos_negocio import MODELO_PADRAO, MODELOS
 from app.ia.simulado import ProvedorSimulado
-from app.models import Conversa, Faq, Lead, MemoriaResposta, Mensagem, PerguntaPendente, RodadaProva
+from app.models import (
+    Atendente,
+    Conversa,
+    Etiqueta,
+    Faq,
+    Fila,
+    Lead,
+    MemoriaResposta,
+    Mensagem,
+    PerguntaPendente,
+    RodadaProva,
+)
 from app.servicos import memoria, negocio
 from app.servicos.atendimento import Atendimento
+from app.servicos.operacao import MOTIVOS_ENCERRAMENTO
 from app.tempo_real import CentralTempoReal
 
 NOMES = [
@@ -56,7 +68,7 @@ def popular(semente: int = 7) -> int:
 
 
 def gerar_conversas(sessao: Session, cfg: Configuracoes, agora: datetime, semente: int = 7) -> int:
-    """Uma semana de conversas usando o roteiro do modelo de negócio atual."""
+    """Uma semana de atendimentos já encerrados e o movimento de agora (fila, conversas em andamento)."""
     aleatorio = random.Random(semente)
     perfil = negocio.carregar(sessao)
     modelo = MODELOS.get(perfil.modelo, MODELOS[MODELO_PADRAO])
@@ -64,32 +76,51 @@ def gerar_conversas(sessao: Session, cfg: Configuracoes, agora: datetime, sement
     sem_resposta = list(modelo.sem_resposta_demo)
     proposta, aceite, confirmacao = modelo.conversa_atendente
     ia = ProvedorSimulado()
+    equipe = sessao.scalars(select(Atendente).where(Atendente.ativo.is_(True)).order_by(Atendente.id)).all()
+    gestor = next((a for a in equipe if a.papel == "GESTOR"), equipe[0])
+    filas = sessao.scalars(select(Fila).where(Fila.ativa.is_(True)).order_by(Fila.ordem)).all()
+    etiquetas = sessao.scalars(select(Etiqueta).order_by(Etiqueta.id)).all()
+    for pessoa in equipe:
+        pessoa.status = "OFFLINE"
+    sessao.commit()
     criados = 0
 
-    # Algumas respostas aprovadas por atendentes no começo da semana (viram memória)
+    def da_fila(fila_id: int | None) -> Atendente:
+        candidatos = [a for a in equipe if a.papel != "GESTOR" and fila_id in {f.id for f in a.filas}]
+        return aleatorio.choice(candidatos) if candidatos else gestor
+
+    def etiquetar(atendimento: Atendimento, conversa: Conversa, quantas: int) -> None:
+        if etiquetas and quantas:
+            escolhidas = aleatorio.sample(etiquetas, min(quantas, len(etiquetas)))
+            atendimento.definir_etiquetas(conversa.id, [e.id for e in escolhidas])
+
+    # Algumas respostas aprovadas pela equipe no começo da semana (viram memória)
     semana_passada = agora - timedelta(days=7)
-    for pergunta_faq, aprovador in zip(modelo.memorias_demo, perfil.atendentes * 3, strict=False):
+    for pergunta_faq in modelo.memorias_demo:
         faq = sessao.scalar(select(Faq).where(Faq.pergunta == pergunta_faq))
         if faq:
             memoria.aprovar(sessao, lambda: semana_passada, pergunta=faq.pergunta, resposta=faq.resposta,
                             origem="aprovada", fontes=[f"Pergunta frequente: {faq.pergunta}"], faq_id=faq.id,
-                            aprovada_por=aprovador)
+                            aprovada_por=gestor.nome)
     sessao.commit()
 
-    for i, nome in enumerate(NOMES):
-        dias_atras = aleatorio.choice([0, 1, 1, 2, 2, 3, 3, 4, 5, 5, 6])
-        inicio = (agora - timedelta(days=dias_atras)).replace(hour=12 + aleatorio.randint(0, 7),
-                                                              minute=aleatorio.randint(0, 59))
-        if inicio > agora:
-            inicio -= timedelta(days=1)
+    def nova_conversa(i: int, nome: str, inicio: datetime):
         relogio = Relogio(inicio)
         atendimento = Atendimento(sessao, ia, cfg, relogio, CentralTempoReal())
         telefone = f"552199{i:07d}"
 
-        def diz(texto=None, opcao=None, _t=telefone, _a=atendimento, _r=relogio, _n=nome):
-            _a.receber_do_cliente(_t, texto, opcao, _n)
-            _r.passar(aleatorio.uniform(0.3, 2))
+        def diz(texto=None, opcao=None):
+            atendimento.receber_do_cliente(telefone, texto, opcao, nome)
+            relogio.passar(aleatorio.uniform(0.3, 2))
 
+        return relogio, atendimento, telefone, diz
+
+    # ---------------------------------------------------------- semana passada: atendimentos encerrados
+    for i, nome in enumerate(NOMES):
+        dias_atras = aleatorio.choice([1, 1, 2, 2, 3, 3, 4, 5, 5, 6])
+        inicio = (agora - timedelta(days=dias_atras)).replace(hour=12 + aleatorio.randint(0, 7),
+                                                              minute=aleatorio.randint(0, 59))
+        relogio, atendimento, telefone, diz = nova_conversa(i, nome, inicio)
         diz("oi")
         diz(opcao=aleatorio.choice(interesses))
         for pergunta in aleatorio.sample(modelo.perguntas_demo, aleatorio.randint(1, 3)):
@@ -106,15 +137,24 @@ def gerar_conversas(sessao: Session, cfg: Configuracoes, agora: datetime, sement
                 diz(aleatorio.choice(sem_resposta[1:]))
             conversa = sessao.scalar(select(Conversa).where(Conversa.telefone == telefone))
             relogio.passar(aleatorio.uniform(1, 12))
-            atendente = aleatorio.choice(perfil.atendentes)
+            atendente = da_fila(conversa.fila_id)
             atendimento.assumir(conversa.id, atendente)
             relogio.passar(1)
+            if len(filas) > 1 and aleatorio.random() < 0.3:  # passou para outro setor
+                destino = aleatorio.choice([f for f in filas if f.id != conversa.fila_id])
+                atendimento.transferir(conversa.id, atendente, fila_id=destino.id,
+                                       nota=f"Paciente precisa de {destino.nome.lower()}, já expliquei o básico.")
+                relogio.passar(aleatorio.uniform(2, 15))
+                atendente = da_fila(destino.id)
+                atendimento.assumir(conversa.id, atendente)
+                relogio.passar(1)
             atendimento.responder_como_atendente(conversa.id, atendente, proposta)
             relogio.passar(3)
             diz(aceite)
             atendimento.responder_como_atendente(conversa.id, atendente, confirmacao)
+            etiquetar(atendimento, conversa, aleatorio.randint(1, 2))
             relogio.passar(2)
-            atendimento.encerrar(conversa.id, atendente)
+            atendimento.encerrar(conversa.id, atendente, aleatorio.choice(MOTIVOS_ENCERRAMENTO[:3]))
             lead = conversa.lead
             lead.status = aleatorio.choice([StatusLead.CONVERTIDO, StatusLead.CONVERTIDO, StatusLead.PERDIDO,
                                             StatusLead.EM_ATENDIMENTO])
@@ -122,6 +162,53 @@ def gerar_conversas(sessao: Session, cfg: Configuracoes, agora: datetime, sement
                 lead.observacao = modelo.observacao_convertido
             sessao.commit()
         criados += 1
+
+    # ---------------------------------------------------------- agora: equipe trabalhando
+    # Quem está online recebe pela distribuição automática; quem está na pausa não recebe.
+    base = len(NOMES)
+    atendentes = [a for a in equipe if a.papel != "GESTOR"]
+    principal = atendentes[0]  # fica com a fila padrão cheia
+    principal.limite_conversas = 3
+    sessao.commit()
+    inicio_agora = agora - timedelta(minutes=50)
+    relogio_equipe = Relogio(inicio_agora)
+    equipe_atend = Atendimento(sessao, ia, cfg, relogio_equipe, CentralTempoReal())
+    for pessoa in atendentes:
+        equipe_atend.mudar_status(pessoa, "ONLINE")
+    if len(atendentes) > 1:
+        equipe_atend.mudar_status(atendentes[1], "PAUSA")
+
+    ao_vivo = ["Carolina Mendes", "Rodrigo Farias", "Helena Prado", "Igor Santana", "Juliana Prates", "Kátia Ribeiro",
+               "Leonardo Assis", "Mirela Fontes"]
+    padrao = next((f for f in filas if f.padrao), filas[0])
+    outra = next((f for f in filas if f.id != padrao.id), None)
+    for j, nome in enumerate(ao_vivo):
+        inicio = inicio_agora + timedelta(minutes=j * 6)
+        relogio, atendimento, telefone, diz = nova_conversa(base + j, nome, inicio)
+        diz("oi")
+        if j < 6:
+            diz(opcao=f"int_{next(iter(padrao.interesses), next(iter(perfil.rotulos)))}")
+        else:
+            diz(opcao=aleatorio.choice(interesses))
+        diz(aleatorio.choice(modelo.perguntas_demo))
+        if j >= 6:  # ainda conversando com a IA
+            continue
+        diz("Quero falar com um atendente")
+        conversa = sessao.scalar(select(Conversa).where(Conversa.telefone == telefone))
+        if conversa.estado == "HUMANO":
+            dono = conversa.atendente
+            relogio.passar(1)
+            atendimento.responder_como_atendente(conversa.id, dono, proposta)
+            relogio.passar(2)
+            diz(aceite)
+            etiquetar(atendimento, conversa, 1)
+            if j == 1 and outra is not None:  # mandou para outro setor com uma nota
+                atendimento.transferir(conversa.id, dono, fila_id=outra.id,
+                                       nota="Quer saber valores e parcelamento. Já passei o horário da avaliação.")
+            elif j == 2:
+                atendimento.nota_interna(conversa.id, dono, "Paciente tem convênio, conferir a carteirinha.")
+        criados += 1
+    sessao.commit()
     return criados
 
 

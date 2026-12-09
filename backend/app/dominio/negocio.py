@@ -1,4 +1,4 @@
-"""Perfil do negócio que o atendimento representa (nome, horário, atendentes, interesses, tom de voz).
+"""Perfil do negócio que o atendimento representa (nome, horário, interesses, tom de voz).
 
 Vem da tabela `negocio` (uma linha só) e pode ser trocado pela tela de
 configurações ou por um dos modelos prontos (móveis, clínica, imobiliária).
@@ -29,7 +29,6 @@ class PerfilNegocio:
     pergunta_menu: str
     resposta_interesse: str
     expediente: Expediente
-    atendentes: tuple[str, ...]
     interesses: tuple[Interesse, ...]
 
     @property
@@ -78,7 +77,6 @@ def perfil_de_dados(dados: dict) -> PerfilNegocio:
         pergunta_menu=dados["pergunta_menu"],
         resposta_interesse=dados["resposta_interesse"],
         expediente=expediente_de_json(dados["expediente"]),
-        atendentes=tuple(dados["atendentes"]),
         interesses=tuple(
             Interesse(i["codigo"], i["rotulo"], tuple(i.get("palavras") or ())) for i in dados["interesses"]
         ),

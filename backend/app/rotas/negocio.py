@@ -2,7 +2,7 @@
 
 from fastapi import APIRouter, HTTPException
 
-from app.dependencias import ConfigDep, RelogioDep, SessaoDep
+from app.dependencias import ConfigDep, GestorDep, RelogioDep, SessaoDep
 from app.dominio.modelos_negocio import MODELOS
 from app.popular_demo import gerar_conversas
 from app.schemas import ModeloNegocioOut, NegocioIn, NegocioOut
@@ -24,7 +24,7 @@ def obter(sessao: SessaoDep):
 
 
 @rotas.put("", response_model=NegocioOut)
-def salvar(corpo: NegocioIn, sessao: SessaoDep):
+def salvar(corpo: NegocioIn, sessao: SessaoDep, _: GestorDep):
     try:
         negocio.salvar(sessao, corpo.model_dump())
     except negocio.ConfiguracaoInvalida as erro:
@@ -45,8 +45,10 @@ def listar_modelos(sessao: SessaoDep):
 
 
 @rotas.post("/modelos/{codigo}/aplicar", response_model=NegocioOut)
-def aplicar_modelo(codigo: str, sessao: SessaoDep, cfg: ConfigDep, relogio: RelogioDep, exemplos: bool = True):
-    """Troca o negócio inteiro pelo modelo. Apaga conversas, leads e a base de conhecimento atual."""
+def aplicar_modelo(codigo: str, sessao: SessaoDep, cfg: ConfigDep, relogio: RelogioDep, _: GestorDep,
+                   exemplos: bool = True):
+    """Troca o negócio inteiro pelo modelo. Apaga conversas, leads, equipe e a base de conhecimento atual
+    (todo mundo precisa entrar de novo, com a senha inicial)."""
     if codigo not in MODELOS:
         raise HTTPException(404, "Modelo não encontrado.")
     negocio.aplicar_modelo(sessao, codigo)

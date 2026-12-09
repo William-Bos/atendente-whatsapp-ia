@@ -37,6 +37,10 @@ class Configuracoes(BaseSettings):
     # Depois de quantas respostas seguidas sem saber, a IA passa para a fila sozinha
     limite_tentativas_sem_resposta: int = 2
     cors_origens: list[str] = ["http://localhost:5173"]
+    # Senha de quem entra pela primeira vez (equipe criada pelo modelo ou pelo gestor sem senha definida)
+    senha_inicial: str = "painel123"
+    # Quanto tempo o login dura sem precisar entrar de novo
+    sessao_horas: int = 12
 
     @property
     def provedor_efetivo(self) -> str:

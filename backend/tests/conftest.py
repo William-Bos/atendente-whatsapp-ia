@@ -18,7 +18,7 @@ from app.dominio.modelos_negocio import MODELOS  # noqa: E402
 from app.ia.simulado import ProvedorSimulado  # noqa: E402
 from app.main import app  # noqa: E402
 from app.models import Negocio  # noqa: E402
-from app.servicos import negocio  # noqa: E402
+from app.servicos import negocio, operacao  # noqa: E402
 
 # Segunda-feira, 7/12/2026, 14h em São Paulo: loja aberta
 SEGUNDA_14H = datetime(2026, 12, 7, 17, 0, tzinfo=UTC)
@@ -49,8 +49,8 @@ def limpar_dados():
     yield
     with engine.begin() as conexao:
         conexao.execute(text(
-            "TRUNCATE evento_conversa, mensagem, conversa, lead, pergunta_pendente, memoria_resposta, rodada_prova"
-            " RESTART IDENTITY CASCADE"
+            "TRUNCATE evento_conversa, mensagem, conversa_etiqueta, conversa, lead, pergunta_pendente,"
+            " memoria_resposta, rodada_prova RESTART IDENTITY CASCADE"
         ))
         # mantém só o manual criado pela migração
         conexao.execute(text("DELETE FROM documento WHERE id > (SELECT min(id) FROM documento)"))
@@ -59,7 +59,12 @@ def limpar_dados():
         linha = sessao.get(Negocio, 1)
         if linha.modelo != "moveis" or linha.dados != MODELOS["moveis"].perfil:
             negocio.aplicar_modelo(sessao, "moveis")
-            sessao.commit()
+        else:  # equipe, filas e etiquetas voltam ao que o modelo cria
+            sessao.execute(text("TRUNCATE sessao_login, atendente_fila, atendente, fila, etiqueta, resposta_rapida"
+                                " RESTART IDENTITY CASCADE"))
+            sessao.expunge_all()
+            operacao.semear_operacao(sessao, MODELOS["moveis"])
+        sessao.commit()
 
 
 @pytest.fixture
@@ -67,13 +72,62 @@ def relogio() -> RelogioFalso:
     return RelogioFalso()
 
 
+SENHA = "painel123"
+
+
+def entrar(http: TestClient, email: str, senha: str = SENHA) -> dict:
+    r = http.post("/api/auth/entrar", json={"email": email, "senha": senha})
+    assert r.status_code == 200, r.text
+    return {"Authorization": f"Bearer {r.json()['token']}"}
+
+
+class Painel:
+    """O painel aberto por uma pessoa da equipe: painel.post(...) já vai com o login dela."""
+
+    def __init__(self, http: TestClient, email: str):
+        self.http, self.cabecalho = http, entrar(http, email)
+        self.eu = http.get("/api/auth/eu", headers=self.cabecalho).json()
+
+    def get(self, url, **kw):
+        return self.http.get(url, headers=self.cabecalho, **kw)
+
+    def post(self, url, **kw):
+        return self.http.post(url, headers=self.cabecalho, **kw)
+
+    def put(self, url, **kw):
+        return self.http.put(url, headers=self.cabecalho, **kw)
+
+    def delete(self, url, **kw):
+        return self.http.delete(url, headers=self.cabecalho, **kw)
+
+    def status(self, status: str) -> dict:
+        r = self.put("/api/auth/eu/status", json={"status": status})
+        assert r.status_code == 200, r.text
+        return r.json()
+
+
 @pytest.fixture
 def cliente(relogio):
+    """Cliente HTTP já logado como gestor (as rotas do painel exigem login)."""
     app.dependency_overrides[obter_relogio] = lambda: relogio
     app.dependency_overrides[obter_ia] = ProvedorSimulado
     with TestClient(app) as c:
+        c.headers.update(entrar(c, "rodrigo@auroramoveis.com.br"))
         yield c
     app.dependency_overrides.clear()
+
+
+@pytest.fixture
+def painel(cliente):
+    """painel("ana") abre o painel logado como a Ana."""
+    abertos: dict[str, Painel] = {}
+
+    def abrir(usuario: str, dominio: str = "auroramoveis.com.br") -> Painel:
+        if usuario not in abertos:
+            abertos[usuario] = Painel(cliente, f"{usuario}@{dominio}")
+        return abertos[usuario]
+
+    return abrir
 
 
 class Cliente:

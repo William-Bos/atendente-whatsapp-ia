@@ -35,7 +35,7 @@ def avaliar(cliente, zap: Cliente, avaliacao: str, correcao: str | None = None):
     conversa = zap.conversa()
     mensagem = ultima_resposta_da_ia(zap)
     return cliente.post(f"/api/conversas/{conversa['id']}/mensagens/{mensagem['id']}/avaliar",
-                        json={"avaliacao": avaliacao, "atendente": "Ana", "correcao": correcao})
+                        json={"avaliacao": avaliacao, "correcao": correcao})
 
 
 def test_resposta_aprovada_e_reaproveitada_sem_chamar_a_ia(maria, joao, cliente):
@@ -55,7 +55,7 @@ def test_resposta_aprovada_e_reaproveitada_sem_chamar_a_ia(maria, joao, cliente)
 
     memoria = cliente.get("/api/treinamento/memoria").json()
     assert [(m["pergunta"], m["usos"], m["aprovadaPor"], m["ativa"]) for m in memoria] == [
-        ("Qual a garantia?", 1, "Ana", True)
+        ("Qual a garantia?", 1, "Rodrigo Alves", True)
     ]
 
 

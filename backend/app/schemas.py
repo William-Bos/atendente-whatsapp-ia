@@ -44,11 +44,32 @@ class LeadOut(Esquema):
     atualizado_em: datetime
 
 
+class FilaResumo(Esquema):
+    id: int
+    nome: str
+    cor: str
+
+
+class AtendenteResumo(Esquema):
+    id: int
+    nome: str
+    status: str
+
+
+class EtiquetaOut(Esquema):
+    id: int
+    nome: str
+    cor: str
+
+
 class ConversaResumo(Esquema):
     id: int
     telefone: str
     estado: str
-    atendente: str | None
+    fila: FilaResumo | None
+    atendente: AtendenteResumo | None
+    etiquetas: list[EtiquetaOut] = []
+    atribuida_em: datetime | None = None
     motivo_fila: str | None
     entrou_fila_em: datetime | None
     nao_lidas: int
@@ -64,6 +85,9 @@ class EventoOut(Esquema):
     para: str
     motivo: str
     atendente: str | None
+    para_atendente: str | None = None
+    fila: str | None = None
+    detalhe: str | None = None
     criado_em: datetime
 
 
@@ -85,12 +109,104 @@ class MensagemClienteIn(Esquema):
         return self
 
 
-class AtendenteIn(Esquema):
-    atendente: str = Field(min_length=1, max_length=60)
-
-
-class MensagemAtendenteIn(AtendenteIn):
+class MensagemAtendenteIn(Esquema):
     texto: str = Field(min_length=1, max_length=2000)
+
+
+class TransferenciaIn(Esquema):
+    fila_id: int | None = None
+    atendente_id: int | None = None
+    nota: str | None = Field(default=None, max_length=1000)
+
+    @model_validator(mode="after")
+    def destino(self):
+        if bool(self.fila_id) == bool(self.atendente_id):
+            raise ValueError("Escolha uma fila ou uma pessoa.")
+        return self
+
+
+class EncerrarIn(Esquema):
+    motivo: str = Field(min_length=2, max_length=60)
+    observacao: str | None = Field(default=None, max_length=500)
+
+
+class EtiquetasConversaIn(Esquema):
+    etiqueta_ids: list[int] = Field(max_length=20)
+
+
+class EntrarIn(Esquema):
+    email: str = Field(min_length=3, max_length=120)
+    senha: str = Field(min_length=1, max_length=200)
+
+
+class AtendenteOut(Esquema):
+    id: int
+    nome: str
+    email: str
+    papel: str
+    status: str
+    limite_conversas: int
+    ativo: bool
+    filas: list[FilaResumo]
+    carga: int = 0
+
+
+class SessaoOut(Esquema):
+    token: str
+    atendente: AtendenteOut
+
+
+class AtendenteIn(Esquema):
+    nome: str = Field(min_length=2, max_length=60)
+    email: str = Field(min_length=3, max_length=120)
+    papel: Literal["GESTOR", "ATENDENTE"] = "ATENDENTE"
+    limite_conversas: int = Field(5, ge=1, le=30)
+    filas: list[int] = []
+    senha: str | None = Field(default=None, max_length=200)
+    ativo: bool | None = None
+
+
+class StatusIn(Esquema):
+    status: Literal["ONLINE", "PAUSA", "OFFLINE"]
+
+
+class FilaIn(Esquema):
+    nome: str = Field(min_length=2, max_length=60)
+    descricao: str | None = Field(default=None, max_length=200)
+    cor: str = "azul"
+    interesses: list[str] = []
+    padrao: bool = False
+    ativa: bool | None = None
+
+
+class FilaOut(Esquema):
+    id: int
+    nome: str
+    descricao: str | None
+    cor: str
+    ordem: int
+    interesses: list[str]
+    padrao: bool
+    ativa: bool
+    aguardando: int = 0
+    em_atendimento: int = 0
+    online: int = 0
+    espera_mais_antiga: datetime | None = None
+
+
+class EtiquetaIn(Esquema):
+    nome: str = Field(min_length=1, max_length=40)
+    cor: str = "cinza"
+
+
+class RespostaRapidaIn(Esquema):
+    atalho: str = Field(min_length=1, max_length=30)
+    titulo: str = Field(min_length=1, max_length=80)
+    texto: str = Field(min_length=1, max_length=2000)
+
+
+class RespostaRapidaOut(RespostaRapidaIn):
+    id: int
 
 
 class LeadAtualizacao(Esquema):
@@ -181,7 +297,6 @@ class PerguntaPendenteOut(Esquema):
 
 class AvaliacaoIn(Esquema):
     avaliacao: Literal["CERTA", "ERRADA"]
-    atendente: str | None = Field(default=None, max_length=60)
     correcao: str | None = Field(default=None, max_length=2000)
 
 
@@ -237,7 +352,6 @@ class NegocioIn(Esquema):
     pergunta_menu: str = Field(max_length=100)
     resposta_interesse: str = Field(max_length=400)
     expediente: dict[str, list[str]]  # {"0": ["09:00", "18:00"]}, 0 = segunda
-    atendentes: list[str]
     interesses: list[InteresseNegocio]
 
 
