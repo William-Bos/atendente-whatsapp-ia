@@ -8,6 +8,8 @@ O mesmo sistema serve para **qualquer negócio**: na tela de *Configurações* v
 
 A IA usa modelos **open source (Llama) pela API da Groq**. Sem chave, o projeto roda com uma IA simulada por regras, então dá para testar tudo sem conta nenhuma.
 
+**Demo online:** https://atendente-whatsapp-ia-front.vercel.app (com IA da Groq; o primeiro acesso pode levar alguns segundos)
+
 ![Simulador de WhatsApp com o painel "por trás da conversa"](docs/prints/01-simulador.png)
 
 ## O que mostra
