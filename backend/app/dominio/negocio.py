@@ -1,4 +1,4 @@
-"""Perfil do negócio que o atendimento representa (nome, horário, atendentes, interesses, tom de voz).
+"""Perfil do negócio que o atendimento representa (nome, horário, interesses, tom de voz).
 
 Vem da tabela `negocio` (uma linha só) e pode ser trocado pela tela de
 configurações ou por um dos modelos prontos (móveis, clínica, imobiliária).
@@ -29,8 +29,8 @@ class PerfilNegocio:
     pergunta_menu: str
     resposta_interesse: str
     expediente: Expediente
-    atendentes: tuple[str, ...]
     interesses: tuple[Interesse, ...]
+    agendamento_online: bool = False  # a IA oferece horários livres e marca a consulta sozinha
 
     @property
     def rotulos(self) -> dict[str, str]:
@@ -54,6 +54,7 @@ def dados_para_ia(perfil: PerfilNegocio) -> dict:
         "segmento": perfil.segmento,
         "tom_de_voz": perfil.tom_de_voz,
         "resposta_interesse": perfil.resposta_interesse,
+        "agendamento_online": perfil.agendamento_online,
     }
 
 
@@ -78,8 +79,8 @@ def perfil_de_dados(dados: dict) -> PerfilNegocio:
         pergunta_menu=dados["pergunta_menu"],
         resposta_interesse=dados["resposta_interesse"],
         expediente=expediente_de_json(dados["expediente"]),
-        atendentes=tuple(dados["atendentes"]),
         interesses=tuple(
             Interesse(i["codigo"], i["rotulo"], tuple(i.get("palavras") or ())) for i in dados["interesses"]
         ),
+        agendamento_online=bool(dados.get("agendamento_online")),
     )

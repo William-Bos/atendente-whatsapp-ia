@@ -100,60 +100,61 @@ def test_cliente_pode_sair_da_fila(maria):
     assert (conversa["estado"], conversa["posicaoFila"]) == ("BOT", None)
 
 
-def test_atendente_assume_responde_e_devolve_para_ia(maria, cliente):
+def test_atendente_assume_responde_e_devolve_para_ia(maria, cliente, painel):
     maria.diz("quero falar com atendente")
     conversa_id = maria.conversa()["id"]
+    ana, bruno = painel("ana"), painel("bruno")
 
-    r = cliente.post(f"/api/conversas/{conversa_id}/assumir", json={"atendente": "Ana"})
+    r = ana.post(f"/api/conversas/{conversa_id}/assumir")
     assert r.status_code == 200
-    assert (r.json()["estado"], r.json()["atendente"]) == ("HUMANO", "Ana")
+    assert (r.json()["estado"], r.json()["atendente"]["nome"]) == ("HUMANO", "Ana")
     assert r.json()["lead"]["status"] == "EM_ATENDIMENTO"
 
     # com humano, o bot fica quieto
     assert maria.diz("quero uma cozinha em L de 3 metros") == []
 
-    r = cliente.post(f"/api/conversas/{conversa_id}/mensagens", json={"atendente": "Ana", "texto": "Perfeito!"})
+    r = ana.post(f"/api/conversas/{conversa_id}/mensagens", json={"texto": "Perfeito!"})
     assert r.status_code == 201
 
-    outra = cliente.post(f"/api/conversas/{conversa_id}/mensagens", json={"atendente": "Bruno", "texto": "Oi"})
+    outra = bruno.post(f"/api/conversas/{conversa_id}/mensagens", json={"texto": "Oi"})
     assert outra.status_code == 409
     assert "está com Ana" in outra.json()["detail"]
 
-    assert cliente.post(f"/api/conversas/{conversa_id}/devolver", json={"atendente": "Ana"}).status_code == 200
+    assert ana.post(f"/api/conversas/{conversa_id}/devolver").status_code == 200
     assert estado(maria) == "BOT"
     assert "30 a 45 dias" in maria.diz("qual o prazo?")[0]["texto"]
 
     mensagens = maria.conversa()["mensagens"]
     assert [m["autor"] for m in mensagens].count("ATENDENTE") == 2  # apresentação + "Perfeito!"
-    eventos = [(e["de"], e["para"]) for e in maria.conversa()["eventos"]]
+    eventos = [(e["de"], e["para"]) for e in cliente.get(f"/api/conversas/{conversa_id}").json()["eventos"]]
     assert eventos == [("BOT", "FILA"), ("FILA", "HUMANO"), ("HUMANO", "BOT")]
 
 
-def test_dois_atendentes_nao_assumem_a_mesma_conversa(maria, cliente):
+def test_dois_atendentes_nao_assumem_a_mesma_conversa(maria, painel):
     maria.diz("atendente")
     conversa_id = maria.conversa()["id"]
-    cliente.post(f"/api/conversas/{conversa_id}/assumir", json={"atendente": "Ana"})
-    r = cliente.post(f"/api/conversas/{conversa_id}/assumir", json={"atendente": "Bruno"})
+    painel("ana").post(f"/api/conversas/{conversa_id}/assumir")
+    r = painel("bruno").post(f"/api/conversas/{conversa_id}/assumir")
     assert r.status_code == 409
 
 
-def test_nao_da_para_devolver_conversa_que_ninguem_assumiu(maria, cliente):
+def test_nao_da_para_devolver_conversa_que_ninguem_assumiu(maria, painel):
     maria.diz("atendente")
-    r = cliente.post(f"/api/conversas/{maria.conversa()['id']}/devolver", json={"atendente": "Ana"})
+    r = painel("ana").post(f"/api/conversas/{maria.conversa()['id']}/devolver")
     assert r.status_code == 409
 
 
-def test_pegar_proxima_respeita_ordem_de_chegada(maria, joao, cliente, relogio):
+def test_pegar_proxima_respeita_ordem_de_chegada(maria, joao, painel, relogio):
     joao.diz("quero um vendedor")
     relogio.avancar(minutes=2)
     maria.diz("quero um atendente")
 
-    primeira = cliente.post("/api/conversas/proxima/assumir", json={"atendente": "Ana"}).json()
-    segunda = cliente.post("/api/conversas/proxima/assumir", json={"atendente": "Bruno"}).json()
-    vazia = cliente.post("/api/conversas/proxima/assumir", json={"atendente": "Carla"})
+    primeira = painel("ana").post("/api/conversas/proxima/assumir").json()
+    segunda = painel("bruno").post("/api/conversas/proxima/assumir").json()
+    vazia = painel("carla").post("/api/conversas/proxima/assumir")
 
-    assert (primeira["telefone"], primeira["atendente"]) == (joao.telefone, "Ana")
-    assert (segunda["telefone"], segunda["atendente"]) == (maria.telefone, "Bruno")
+    assert (primeira["telefone"], primeira["atendente"]["nome"]) == (joao.telefone, "Ana")
+    assert (segunda["telefone"], segunda["atendente"]["nome"]) == (maria.telefone, "Bruno")
     assert vazia.status_code == 404
 
 
@@ -162,20 +163,22 @@ def test_lista_do_painel_mostra_fila_primeiro(maria, joao, cliente):
     maria.diz("atendente")
     estados = [c["estado"] for c in cliente.get("/api/conversas").json()]
     assert estados == ["FILA", "BOT"]
-    assert [c["telefone"] for c in cliente.get("/api/conversas?estado=BOT").json()] == [joao.telefone]
+    assert [c["telefone"] for c in cliente.get("/api/conversas?caixa=ia").json()] == [joao.telefone]
 
 
-def test_conversa_encerrada_reabre_com_a_ia(maria, cliente):
+def test_conversa_encerrada_reabre_com_a_ia(maria, cliente, painel):
     maria.diz("atendente")
     conversa_id = maria.conversa()["id"]
-    cliente.post(f"/api/conversas/{conversa_id}/assumir", json={"atendente": "Ana"})
-    assert cliente.post(f"/api/conversas/{conversa_id}/encerrar", json={"atendente": "Ana"}).json()["estado"] == (
-        "ENCERRADA"
-    )
+    ana = painel("ana")
+    ana.post(f"/api/conversas/{conversa_id}/assumir")
+    r = ana.post(f"/api/conversas/{conversa_id}/encerrar", json={"motivo": "Dúvida resolvida"})
+    assert r.json()["estado"] == "ENCERRADA"
 
     respostas = maria.diz("oi de novo")
     assert respostas[0]["tipo"] == "lista"
-    assert maria.conversa()["eventos"][-1]["motivo"] == "CLIENTE_VOLTOU"
+    eventos = cliente.get(f"/api/conversas/{conversa_id}").json()["eventos"]
+    assert eventos[-2]["detalhe"] == "Dúvida resolvida"
+    assert eventos[-1]["motivo"] == "CLIENTE_VOLTOU"
 
 
 def test_validacao_da_mensagem(cliente):

@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, Integer, String, Text, func
+from sqlalchemy import JSON, Boolean, Column, DateTime, ForeignKey, Integer, String, Table, Text, func
 from sqlalchemy.dialects.postgresql import TSVECTOR
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -36,6 +36,107 @@ class Lead(Base):
     )
 
 
+atendente_fila = Table(
+    "atendente_fila",
+    Base.metadata,
+    Column("atendente_id", ForeignKey("atendente.id", ondelete="CASCADE"), primary_key=True),
+    Column("fila_id", ForeignKey("fila.id", ondelete="CASCADE"), primary_key=True),
+)
+
+conversa_etiqueta = Table(
+    "conversa_etiqueta",
+    Base.metadata,
+    Column("conversa_id", ForeignKey("conversa.id", ondelete="CASCADE"), primary_key=True),
+    Column("etiqueta_id", ForeignKey("etiqueta.id", ondelete="CASCADE"), primary_key=True),
+)
+
+
+class Fila(Base):
+    """Setor que recebe conversas (ex.: Recepção, Financeiro, Urgência)."""
+
+    __tablename__ = "fila"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    nome: Mapped[str] = mapped_column(String(60), unique=True)
+    descricao: Mapped[str | None] = mapped_column(String(200))
+    cor: Mapped[str] = mapped_column(String(20), default="azul")
+    ordem: Mapped[int] = mapped_column(Integer, default=0)
+    # Códigos de interesse que caem nesta fila; a fila padrão recebe o resto
+    interesses: Mapped[list[str]] = mapped_column(JSON, default=list)
+    padrao: Mapped[bool] = mapped_column(Boolean, default=False)
+    ativa: Mapped[bool] = mapped_column(Boolean, default=True)
+
+
+class Atendente(Base):
+    """Pessoa da equipe que entra no painel. GESTOR vê e configura tudo; ATENDENTE atende as suas filas."""
+
+    __tablename__ = "atendente"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    nome: Mapped[str] = mapped_column(String(60))
+    email: Mapped[str] = mapped_column(String(120), unique=True)
+    senha_hash: Mapped[str] = mapped_column(String(200))
+    papel: Mapped[str] = mapped_column(String(20), default="ATENDENTE")
+    status: Mapped[str] = mapped_column(String(20), default="OFFLINE")  # ONLINE | PAUSA | OFFLINE
+    limite_conversas: Mapped[int] = mapped_column(Integer, default=5)
+    ativo: Mapped[bool] = mapped_column(Boolean, default=True)
+    ultima_atribuicao_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+    filas: Mapped[list[Fila]] = relationship(secondary=atendente_fila, order_by="Fila.ordem", lazy="selectin")
+
+
+class SessaoLogin(Base):
+    __tablename__ = "sessao_login"
+
+    token_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+    atendente_id: Mapped[int] = mapped_column(ForeignKey("atendente.id", ondelete="CASCADE"), index=True)
+    criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    expira_em: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class Etiqueta(Base):
+    __tablename__ = "etiqueta"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    nome: Mapped[str] = mapped_column(String(40), unique=True)
+    cor: Mapped[str] = mapped_column(String(20), default="cinza")
+
+
+class RespostaRapida(Base):
+    """Texto pronto que o atendente chama digitando /atalho."""
+
+    __tablename__ = "resposta_rapida"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    atalho: Mapped[str] = mapped_column(String(30), unique=True)
+    titulo: Mapped[str] = mapped_column(String(80))
+    texto: Mapped[str] = mapped_column(Text)
+
+
+class Orientacao(Base):
+    """Regra da equipe para a IA (como o "guidance" do Intercom Fin).
+
+    A instrução vai no prompt da IA. Se tiver palavras de gatilho e uma fila, a conversa
+    que bate com o gatilho vai direto para essa fila, antes de a IA responder.
+    Orientação nova nasce como rascunho (inativa) para ser testada antes de publicar.
+    """
+
+    __tablename__ = "orientacao"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    titulo: Mapped[str] = mapped_column(String(100))
+    instrucao: Mapped[str] = mapped_column(Text)
+    gatilhos: Mapped[list[str]] = mapped_column(JSON, default=list)
+    fila_id: Mapped[int | None] = mapped_column(ForeignKey("fila.id", ondelete="SET NULL"))
+    ativa: Mapped[bool] = mapped_column(Boolean, default=False)
+    usos: Mapped[int] = mapped_column(Integer, default=0)
+    atualizado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(),
+                                                    onupdate=func.now())
+
+    fila: Mapped[Fila | None] = relationship(lazy="joined")
+
+
 class Conversa(Base):
     __tablename__ = "conversa"
 
@@ -43,7 +144,9 @@ class Conversa(Base):
     telefone: Mapped[str] = mapped_column(String(20), unique=True)
     lead_id: Mapped[int] = mapped_column(ForeignKey("lead.id"))
     estado: Mapped[str] = mapped_column(String(20), default=EstadoConversa.BOT)
-    atendente: Mapped[str | None] = mapped_column(String(60))
+    fila_id: Mapped[int | None] = mapped_column(ForeignKey("fila.id", ondelete="SET NULL"))
+    atendente_id: Mapped[int | None] = mapped_column(ForeignKey("atendente.id", ondelete="SET NULL"), index=True)
+    atribuida_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     motivo_fila: Mapped[str | None] = mapped_column(String(40))
     entrou_fila_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     tentativas_sem_resposta: Mapped[int] = mapped_column(Integer, default=0)
@@ -52,6 +155,10 @@ class Conversa(Base):
     criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     lead: Mapped[Lead] = relationship(lazy="joined")
+    fila: Mapped[Fila | None] = relationship(lazy="joined")
+    atendente: Mapped[Atendente | None] = relationship(lazy="joined")
+    etiquetas: Mapped[list[Etiqueta]] = relationship(secondary=conversa_etiqueta, order_by="Etiqueta.nome",
+                                                      lazy="selectin")
 
 
 class Mensagem(Base):
@@ -83,7 +190,10 @@ class EventoConversa(Base):
     de: Mapped[str] = mapped_column(String(20))
     para: Mapped[str] = mapped_column(String(20))
     motivo: Mapped[str] = mapped_column(String(40))
-    atendente: Mapped[str | None] = mapped_column(String(60))
+    atendente: Mapped[str | None] = mapped_column(String(60))  # quem fez (nome na hora do evento)
+    para_atendente: Mapped[str | None] = mapped_column(String(60))  # com quem a conversa ficou
+    fila: Mapped[str | None] = mapped_column(String(60))  # fila da conversa depois do evento
+    detalhe: Mapped[str | None] = mapped_column(Text)  # nota da transferência ou motivo do encerramento
     criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
@@ -172,3 +282,20 @@ class Negocio(Base):
     atualizado_em: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )
+
+
+class Agendamento(Base):
+    """Consulta marcada pela IA (no WhatsApp) ou pela equipe (no painel)."""
+
+    __tablename__ = "agendamento"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    lead_id: Mapped[int] = mapped_column(ForeignKey("lead.id", ondelete="CASCADE"), index=True)
+    conversa_id: Mapped[int | None] = mapped_column(ForeignKey("conversa.id", ondelete="SET NULL"))
+    inicio: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    servico: Mapped[str] = mapped_column(String(60))
+    status: Mapped[str] = mapped_column(String(20), default="AGENDADO")  # AGENDADO|CANCELADO|COMPARECEU|FALTOU
+    criado_por: Mapped[str] = mapped_column(String(60))
+    criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+    lead: Mapped[Lead] = relationship(lazy="joined")

@@ -11,8 +11,6 @@ class Configuracoes(BaseSettings):
     database_url: str = "postgresql+psycopg://atendente:atendente@localhost:5432/atendente"
     # Schema próprio no banco: várias demos dividem um único Postgres (ex.: um projeto do Supabase)
     database_schema: str | None = None
-    # A Vercel define VERCEL=1: sem pool de conexões, porque cada função pode ser encerrada a qualquer momento
-    vercel: bool = False
 
     # Provedor de IA: "groq" usa a API da Groq (modelos open source como o Llama);
     # "simulado" usa regras locais e funciona sem chave nenhuma.
@@ -37,6 +35,10 @@ class Configuracoes(BaseSettings):
     # Depois de quantas respostas seguidas sem saber, a IA passa para a fila sozinha
     limite_tentativas_sem_resposta: int = 2
     cors_origens: list[str] = ["http://localhost:5173"]
+    # Senha de quem entra pela primeira vez (equipe criada pelo modelo ou pelo gestor sem senha definida)
+    senha_inicial: str = "painel123"
+    # Quanto tempo o login dura sem precisar entrar de novo
+    sessao_horas: int = 12
 
     @property
     def provedor_efetivo(self) -> str:

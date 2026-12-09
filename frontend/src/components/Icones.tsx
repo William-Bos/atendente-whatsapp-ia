@@ -33,3 +33,21 @@ export const IconeFechar = (p: Props) => (
 export const IconeSeta = (p: Props) => (
   <Icone {...p}><path d="M5 12h14M13 6l6 6-6 6" /></Icone>
 )
+export const IconeEquipe = (p: Props) => (
+  <Icone {...p}><circle cx="8" cy="8" r="3" /><circle cx="17" cy="9.5" r="2.5" /><path d="M2.5 19a5.5 5.5 0 0 1 11 0M14 19a4 4 0 0 1 7.5-1.8" /></Icone>
+)
+export const IconeTransferir = (p: Props) => (
+  <Icone {...p}><path d="M4 8h13l-3.5-3.5M20 16H7l3.5 3.5" /></Icone>
+)
+export const IconeNota = (p: Props) => (
+  <Icone {...p}><path d="M5 3.5h10l4 4V20a.5.5 0 0 1-.5.5h-13A.5.5 0 0 1 5 20z" /><path d="M14.5 3.5V8h4.5M8.5 12.5h7M8.5 16h5" /></Icone>
+)
+export const IconeEtiqueta = (p: Props) => (
+  <Icone {...p}><path d="M3.5 12.6V4.5a1 1 0 0 1 1-1h8.1a1 1 0 0 1 .7.3l7.4 7.4a1 1 0 0 1 0 1.4l-8.1 8.1a1 1 0 0 1-1.4 0l-7.4-7.4a1 1 0 0 1-.3-.7z" /><circle cx="8.5" cy="8.5" r="1.5" /></Icone>
+)
+export const IconeBusca = (p: Props) => (
+  <Icone {...p}><circle cx="11" cy="11" r="6.5" /><path d="m20 20-4.2-4.2" /></Icone>
+)
+export const IconeAgenda = (p: Props) => (
+  <Icone {...p}><rect x="3.5" y="5" width="17" height="15.5" rx="2" /><path d="M3.5 10h17M8 3v4M16 3v4" /><path d="M8 14h2M14 14h2M8 17.5h2" /></Icone>
+)

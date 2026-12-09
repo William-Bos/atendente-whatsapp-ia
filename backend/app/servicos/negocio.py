@@ -5,11 +5,12 @@ import re
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from app.dominio.modelos_negocio import MODELOS
+from app.dominio.modelos_negocio import MODELO_PADRAO, MODELOS
 from app.dominio.negocio import PerfilNegocio, expediente_de_json, perfil_de_dados
 from app.ia.texto import normalizar
 from app.models import Documento, Faq, Negocio
 from app.servicos.conhecimento import indexar_documento
+from app.servicos.operacao import semear_operacao
 
 CAMPOS_TEXTO = ("nome", "segmento", "tom_de_voz", "cargo_atendente", "emoji", "apresentacao", "pergunta_menu",
                 "resposta_interesse")
@@ -22,13 +23,15 @@ class ConfiguracaoInvalida(ValueError):
 def carregar(sessao: Session) -> PerfilNegocio:
     linha = sessao.get(Negocio, 1)
     if linha is None:  # banco recém-criado sem a migração de seed: usa o modelo padrão
-        return perfil_de_dados({"modelo": "moveis", **MODELOS["moveis"].perfil})
+        return perfil_de_dados({"modelo": MODELO_PADRAO, **MODELOS[MODELO_PADRAO].perfil})
     return perfil_de_dados({"modelo": linha.modelo, **linha.dados})
 
 
 def dados_atuais(sessao: Session) -> dict:
     linha = sessao.get(Negocio, 1)
-    return {"modelo": linha.modelo, **linha.dados} if linha else {"modelo": "moveis", **MODELOS["moveis"].perfil}
+    if linha is None:
+        return {"modelo": MODELO_PADRAO, **MODELOS[MODELO_PADRAO].perfil}
+    return {"modelo": linha.modelo, **{k: v for k, v in linha.dados.items() if k != "atendentes"}}
 
 
 def validar(dados: dict) -> dict:
@@ -42,13 +45,6 @@ def validar(dados: dict) -> dict:
     if "{interesse}" not in limpo["resposta_interesse"]:
         raise ConfiguracaoInvalida("A resposta ao interesse precisa ter {interesse}, onde entra o que o cliente "
                                    "escolheu.")
-
-    atendentes = [a.strip() for a in dados.get("atendentes") or [] if a and a.strip()]
-    if not atendentes:
-        raise ConfiguracaoInvalida("Cadastre pelo menos um atendente.")
-    if len({a.lower() for a in atendentes}) != len(atendentes):
-        raise ConfiguracaoInvalida("Há atendentes com o mesmo nome.")
-    limpo["atendentes"] = atendentes
 
     interesses = []
     codigos: set[str] = set()
@@ -68,6 +64,7 @@ def validar(dados: dict) -> dict:
     if len(interesses) > 9:  # lista do WhatsApp: até 10 linhas, uma fica para "Falar com atendente"
         raise ConfiguracaoInvalida("O WhatsApp mostra no máximo 9 opções além de “Falar com atendente”.")
     limpo["interesses"] = interesses
+    limpo["agendamento_online"] = bool(dados.get("agendamento_online"))
 
     expediente = dados.get("expediente") or {}
     try:
@@ -88,7 +85,7 @@ def salvar(sessao: Session, dados: dict) -> PerfilNegocio:
     limpo = validar(dados)
     linha = sessao.get(Negocio, 1)
     if linha is None:
-        linha = Negocio(id=1, modelo="moveis")
+        linha = Negocio(id=1, modelo=MODELO_PADRAO)
         sessao.add(linha)
     # `modelo` continua apontando o modelo de origem (personas do simulador, exemplos);
     # `editado` diz se o perfil já não é igual ao do modelo pronto.
@@ -101,15 +98,19 @@ def salvar(sessao: Session, dados: dict) -> PerfilNegocio:
 def aplicar_modelo(sessao: Session, codigo: str) -> PerfilNegocio:
     """Troca o negócio inteiro: perfil, perguntas frequentes e documentos.
 
-    Conversas, leads, memória, pendências e provas são apagados, porque falam do negócio anterior.
+    Conversas, leads, memória, pendências, provas, equipe, filas e etiquetas são apagados, porque falam do
+    negócio anterior. A equipe nova entra com a senha inicial (`SENHA_INICIAL`).
     """
     modelo = MODELOS.get(codigo)
     if modelo is None:
         raise ConfiguracaoInvalida(f"Modelo desconhecido: {codigo}.")
     sessao.execute(text(
-        "TRUNCATE evento_conversa, mensagem, conversa, lead, pergunta_pendente, memoria_resposta, rodada_prova,"
-        " trecho, documento, faq RESTART IDENTITY CASCADE"
+        "TRUNCATE evento_conversa, mensagem, conversa_etiqueta, conversa, lead, pergunta_pendente, memoria_resposta,"
+        " rodada_prova, trecho, documento, faq, sessao_login, atendente_fila, atendente, fila, etiqueta,"
+        " resposta_rapida, orientacao, agendamento RESTART IDENTITY CASCADE"
     ))
+    sessao.expunge_all()  # objetos carregados antes do TRUNCATE não existem mais
+    semear_operacao(sessao, modelo)
     for pergunta, resposta, palavras in modelo.faqs:
         sessao.add(Faq(pergunta=pergunta, resposta=resposta, palavras_chave=palavras, ativo=True))
     documento = Documento(titulo=modelo.documento_titulo, conteudo=modelo.documento)

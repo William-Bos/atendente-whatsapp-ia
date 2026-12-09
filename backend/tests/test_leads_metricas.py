@@ -15,7 +15,7 @@ def test_atualizar_status_do_lead(maria, cliente):
     assert cliente.patch("/api/leads/999", json={"status": "PERDIDO"}).status_code == 404
 
 
-def test_metricas(cliente, relogio):
+def test_metricas(cliente, relogio, painel):
     ana, bia, caio = (Cliente(cliente, f"551199990000{i}", n) for i, n in enumerate(["Ana", "Bia", "Caio"]))
 
     ana.diz("qual o prazo de entrega?")  # resolvida só pela IA
@@ -23,12 +23,12 @@ def test_metricas(cliente, relogio):
 
     bia.diz("atendente")  # pediu humano, esperou 4 minutos
     relogio.avancar(minutes=4)
-    cliente.post(f"/api/conversas/{bia.conversa()['id']}/assumir", json={"atendente": "Ana"})
+    painel("ana").post(f"/api/conversas/{bia.conversa()['id']}/assumir")
 
     caio.diz("vende colchão?")  # IA não soube 2x
     caio.diz("e sofá?")
     relogio.avancar(minutes=2)
-    cliente.post(f"/api/conversas/{caio.conversa()['id']}/assumir", json={"atendente": "Bruno"})
+    painel("bruno").post(f"/api/conversas/{caio.conversa()['id']}/assumir")
 
     lead_ana = next(lead for lead in cliente.get("/api/leads").json() if lead["nome"] == "Ana")
     cliente.patch(f"/api/leads/{lead_ana['id']}", json={"status": "CONVERTIDO"})

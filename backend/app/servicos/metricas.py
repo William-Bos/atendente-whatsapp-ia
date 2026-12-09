@@ -35,17 +35,20 @@ def calcular_metricas(sessao: Session, agora: datetime, fuso: str, dias: int = 7
 
     # Uma conversa foi "resolvida pela IA" se nunca precisou de fila nem de atendente.
     com_humano = {e.conversa_id for e in eventos if e.para in (E.FILA, E.HUMANO)}
-    transferencias = Counter(e.motivo for e in eventos if e.para == E.FILA)
+    transferencias = Counter(e.motivo for e in eventos if e.para == E.FILA and e.de == E.BOT)
 
     # Espera = do momento em que entrou na fila até um atendente assumir.
     esperas: list[float] = []
     entrada_fila: dict[int, datetime] = {}
     for e in eventos:
         if e.para == E.FILA:
-            entrada_fila[e.conversa_id] = e.criado_em
+            if e.de == E.FILA:  # trocou de fila: a espera continua contando
+                entrada_fila.setdefault(e.conversa_id, e.criado_em)
+            else:
+                entrada_fila[e.conversa_id] = e.criado_em
         elif e.de == E.FILA:
             inicio = entrada_fila.pop(e.conversa_id, None)
-            if inicio and e.motivo == M.ATENDENTE_ASSUMIU:
+            if inicio and e.motivo in (M.ATENDENTE_ASSUMIU, M.DISTRIBUIDA, M.TRANSFERIDA_ATENDENTE):
                 esperas.append((e.criado_em - inicio).total_seconds())
 
     origens = dict(

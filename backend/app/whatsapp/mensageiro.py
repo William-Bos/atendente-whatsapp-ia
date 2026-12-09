@@ -1,6 +1,6 @@
 """Saída de mensagens para o WhatsApp.
 
-O atendimento só conhece a interface `MensageiroWhatsApp`. Nesta demonstração a
+O atendimento só conhece a interface `MensageiroWhatsApp`. Aqui a
 implementação é `MensageiroSimulado`, que grava a mensagem no banco para o
 simulador mostrar. Para produção bastaria uma `MensageiroCloudApi` chamando a
 API oficial da Meta, sem mexer no atendimento.

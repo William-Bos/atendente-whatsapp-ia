@@ -4,7 +4,7 @@ import logging
 from dataclasses import dataclass
 
 from app.config import Configuracoes
-from app.ia.base import ContextoIA, ErroProvedorIA, ProvedorIA, RespostaIA
+from app.ia.base import ContextoIA, ErroProvedorIA, ProvedorIA, RespostaIA, TrocaMensagem
 from app.ia.groq import ProvedorGroq
 from app.ia.simulado import ProvedorSimulado, melhor_faq
 from app.ia.texto import normalizar
@@ -33,6 +33,19 @@ class ProvedorComReserva:
             self.falhas += 1
             log.warning("Provedor %s falhou, usando %s: %s", self.principal.nome, self.reserva.nome, erro)
             return self.reserva.responder(contexto)
+
+    def resumir(self, historico: list[TrocaMensagem], nome_loja: str) -> str:
+        """Resumo usa o modelo grande (entende melhor a conversa toda); o pequeno é a reserva."""
+        for provedor in (self.grande, self.pequeno):
+            resumidor = getattr(provedor, "resumir", None)
+            if resumidor is None:
+                continue
+            try:
+                return resumidor(historico, nome_loja)
+            except ErroProvedorIA as erro:
+                self.falhas += 1
+                log.warning("Resumo com %s falhou: %s", getattr(provedor, "modelo", provedor.nome), erro)
+        raise ErroProvedorIA("Nenhum modelo conseguiu resumir.")
 
 
 def pergunta_simples(contexto: ContextoIA) -> bool:

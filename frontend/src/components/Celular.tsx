@@ -36,7 +36,7 @@ export function Celular({ telefone, nomeCliente, nomeLoja, textoSugerido }: Prop
     },
   })
 
-  const mensagens = (conversa.data?.mensagens ?? []).filter((m) => m.autor !== 'SISTEMA')
+  const mensagens = (conversa.data?.mensagens ?? []).filter((m) => m.autor !== 'SISTEMA' && m.autor !== 'NOTA')
   const ultimaComOpcoes = [...mensagens].reverse().find((m) => m.autor !== 'CLIENTE')
   const estado = conversa.data?.estado
   const atendente = estado === 'HUMANO' ? conversa.data?.atendente : null
@@ -84,7 +84,7 @@ export function Celular({ telefone, nomeCliente, nomeLoja, textoSugerido }: Prop
 
       <div className="fundo-whatsapp rolagem-fina flex-1 space-y-1.5 overflow-y-auto px-3 py-3">
         <div className="mx-auto mb-2 w-fit rounded-md bg-[#ffeecd] px-3 py-1.5 text-center text-[11px] text-slate-600 shadow-sm">
-          🔒 Demonstração: as mensagens são simuladas e não saem pelo WhatsApp real.
+          🔒 Simulador: estas mensagens não saem pelo WhatsApp real.
         </div>
         {mensagens.length === 0 && !pendente && (
           <div className="mx-auto mt-6 w-fit rounded-md bg-white/90 px-3 py-2 text-center text-xs text-slate-500 shadow-sm">

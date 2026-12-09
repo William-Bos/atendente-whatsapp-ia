@@ -19,6 +19,23 @@ class ClienteExemplo:
 
 
 @dataclass(frozen=True)
+class FilaModelo:
+    nome: str
+    descricao: str
+    cor: str
+    interesses: tuple[str, ...] = ()
+    padrao: bool = False
+
+
+@dataclass(frozen=True)
+class MembroEquipe:
+    nome: str
+    usuario: str  # parte do e-mail antes do @
+    papel: str  # GESTOR | ATENDENTE
+    filas: tuple[str, ...]  # nomes das filas
+
+
+@dataclass(frozen=True)
 class ModeloNegocio:
     codigo: str
     titulo: str  # nome do nicho, para a tela de configurações
@@ -34,7 +51,16 @@ class ModeloNegocio:
     conversa_atendente: tuple[str, str, str]  # atendente propõe, cliente aceita, atendente confirma
     clientes: tuple[ClienteExemplo, ...]
     exemplos_teste: tuple[str, ...]  # botões prontos da aba Testar
+    dominio: str  # domínio dos e-mails da equipe
+    filas: tuple[FilaModelo, ...]
+    equipe: tuple[MembroEquipe, ...]
+    etiquetas: tuple[tuple[str, str], ...]  # (nome, cor)
+    respostas_rapidas: tuple[tuple[str, str, str], ...]  # (atalho, título, texto)
+    # Orientações para a IA: (título, instrução, palavras que disparam, fila para onde encaminhar ou None)
+    orientacoes: tuple[tuple[str, str, tuple[str, ...], str | None], ...] = ()
     observacao_convertido: str = "Negócio fechado."
+    # O que a equipe responde a cada pergunta de sem_resposta_demo (vira sugestão de conteúdo)
+    respostas_equipe_demo: tuple[str, ...] = ()
     extras: dict = field(default_factory=dict)
 
 
@@ -49,7 +75,7 @@ FAQS_MOVEIS = [
      "Por aqui, a assistente virtual responde 24 horas.",
      ["horario", "horarios", "abre", "fecha", "funcionamento", "aberto", "sabado", "domingo", "expediente"]),
     ("Onde fica a loja?",
-     "Nosso showroom fica na *Av. das Palmeiras, 1200 – Centro* (endereço fictício desta demonstração). "
+     "Nosso showroom fica na *Av. das Palmeiras, 1200 – Centro*. "
      "Tem estacionamento para clientes.",
      ["endereco", "onde fica", "localizacao", "showroom", "loja fisica", "visitar", "estacionamento"]),
     ("O orçamento é gratuito?",
@@ -133,11 +159,11 @@ FAQS_CLINICA = [
      "Por aqui, a assistente virtual responde 24 horas.",
      ["horario", "horarios", "abre", "fecha", "funcionamento", "aberto", "sabado", "domingo", "expediente"]),
     ("Onde fica a clínica?",
-     "Ficamos na *Rua das Acácias, 450 – sala 302, Centro* (endereço fictício desta demonstração), "
+     "Ficamos na *Rua das Acácias, 450 – sala 302, Centro*, "
      "com estacionamento conveniado no prédio.",
      ["endereco", "onde fica", "localizacao", "clinica fica", "estacionamento", "como chego"]),
     ("Vocês atendem convênio?",
-     "Atendemos os convênios *OdontoBem*, *SorriPlan* e *DentalVida* (nomes fictícios). "
+     "Atendemos os convênios *OdontoBem*, *SorriPlan* e *DentalVida*. "
      "Para quem não tem convênio, temos preços de tabela e parcelamento.",
      ["convenio", "convenios", "plano", "plano odontologico", "carteirinha", "cobertura"]),
     ("Quanto custa a avaliação?",
@@ -209,7 +235,7 @@ FAQS_IMOBILIARIA = [
      "Visitas aos imóveis também podem ser marcadas no fim de semana.",
      ["horario", "horarios", "abre", "fecha", "funcionamento", "aberto", "sabado", "domingo", "expediente"]),
     ("Onde fica a imobiliária?",
-     "Nosso escritório fica na *Av. Brasil, 890 – Centro* (endereço fictício desta demonstração).",
+     "Nosso escritório fica na *Av. Brasil, 890 – Centro*.",
      ["endereco", "onde fica", "localizacao", "escritorio", "imobiliaria fica"]),
     ("Quais documentos preciso para alugar?",
      "Para alugar, pedimos *RG, CPF, comprovante de renda* (cerca de 3 vezes o valor do aluguel) e "
@@ -241,7 +267,7 @@ FAQS_IMOBILIARIA = [
      ["pet", "pets", "cachorro", "gato", "animal", "animais"]),
     ("Quais bairros vocês atendem?",
      "Trabalhamos com imóveis em toda a cidade e região, com mais opções no *Centro*, *Jardim América* e "
-     "*Vila Nova* (bairros fictícios).",
+     "*Vila Nova*.",
      ["bairro", "bairros", "regiao", "cidade", "atendem", "zona", "perto"]),
 ]
 
@@ -294,7 +320,6 @@ MODELOS: dict[str, ModeloNegocio] = {
                                   "Pode me perguntar sobre prazo, pagamento, garantia ou materiais. "
                                   "Se preferir, já chamo um consultor para marcar a medição.",
             "expediente": {**EXPEDIENTE_COMERCIAL, "5": ["09:00", "13:00"]},
-            "atendentes": ["Ana", "Bruno", "Carla"],
             "interesses": [
                 {"codigo": "cozinha", "rotulo": "Cozinha", "palavras": ["cozinha", "cozinhas", "armario de cozinha"]},
                 {"codigo": "dormitorio", "rotulo": "Dormitório",
@@ -315,6 +340,11 @@ MODELOS: dict[str, ModeloNegocio] = {
                         "Qual a garantia?", "Onde fica a loja?", "Quanto custa o metro linear?",
                         "Qual material vocês usam?", "Atendem minha cidade?"),
         sem_resposta_demo=("Vocês vendem colchão?", "Tem sofá retrátil?", "Fazem cortina ou persiana?"),
+        respostas_equipe_demo=(
+            "Colchão não vendemos, trabalhamos só com móveis planejados.",
+            "Sofá não fabricamos, mas fazemos o painel e o rack sob medida para combinar com o seu.",
+            "Cortina e persiana não, mas indicamos um parceiro que instala junto com os móveis.",
+        ),
         memorias_demo=("Qual o prazo de entrega?", "Qual a garantia?", "Quais as formas de pagamento?"),
         conversa_atendente=("Posso agendar a medição esta semana?", "Pode ser quinta de manhã",
                             "Combinado! Quinta às 10h. 😊"),
@@ -331,6 +361,16 @@ MODELOS: dict[str, ModeloNegocio] = {
         ),
         exemplos_teste=("Vocês fazem painel ripado?", "Posso cancelar depois de assinar?", "Qual a garantia?",
                         "Vendem colchão?"),
+        dominio="auroramoveis.com.br",
+        filas=(FilaModelo("Atendimento", "Todas as conversas da loja", "azul", padrao=True),),
+        equipe=(
+            MembroEquipe("Rodrigo Alves", "rodrigo", "GESTOR", ("Atendimento",)),
+            MembroEquipe("Ana", "ana", "ATENDENTE", ("Atendimento",)),
+            MembroEquipe("Bruno", "bruno", "ATENDENTE", ("Atendimento",)),
+            MembroEquipe("Carla", "carla", "ATENDENTE", ("Atendimento",)),
+        ),
+        etiquetas=(("Orçamento enviado", "ambar"), ("Medição marcada", "verde"), ("Retornar", "roxo")),
+        respostas_rapidas=(("medicao", "Agendar medição", "Posso agendar a medição esta semana? Qual o melhor dia?"),),
     ),
     "clinica": ModeloNegocio(
         codigo="clinica",
@@ -350,7 +390,7 @@ MODELOS: dict[str, ModeloNegocio] = {
                                   "ou já chamo a recepção para marcar um horário.",
             "expediente": {"0": ["08:00", "19:00"], "1": ["08:00", "19:00"], "2": ["08:00", "19:00"],
                            "3": ["08:00", "19:00"], "4": ["08:00", "19:00"], "5": ["08:00", "12:00"]},
-            "atendentes": ["Fernanda", "Lucas", "Priscila"],
+            "agendamento_online": True,
             "interesses": [
                 {"codigo": "avaliacao", "rotulo": "Avaliação / check-up",
                  "palavras": ["avaliacao", "check up", "checkup", "consulta", "revisao"]},
@@ -374,6 +414,13 @@ MODELOS: dict[str, ModeloNegocio] = {
                         "Como funciona o clareamento?", "Posso remarcar a consulta?"),
         sem_resposta_demo=("Vocês fazem harmonização facial?", "Tem plantão no domingo?",
                            "Fazem cirurgia de siso com sedação?"),
+        respostas_equipe_demo=(
+            "Fazemos sim! A harmonização (botox e preenchimento) é feita pela Dra. Helena. "
+            "Primeiro passa por uma avaliação gratuita para ver o que combina com você.",
+            "Aos domingos não abrimos, mas para urgência de dor temos plantão por telefone: (21) 4000-1234.",
+            "Fazemos sim. A extração de siso com sedação consciente é feita pelo Dr. Lucas, com avaliação e "
+            "raio-x antes.",
+        ),
         memorias_demo=("Vocês atendem convênio?", "Quanto custa a avaliação?", "Quais as formas de pagamento?"),
         conversa_atendente=("Tenho horário amanhã às 15h ou quinta às 9h. Qual prefere?", "Quinta às 9h",
                             "Agendado! Quinta às 9h com a Dra. Helena. 😊"),
@@ -387,9 +434,66 @@ MODELOS: dict[str, ModeloNegocio] = {
             ClienteExemplo("Juliana Prado", "5511987650003", "Documento responde; depois a IA não sabe",
                            ("Me chamo Juliana, quero colocar aparelho", "Quanto tempo dura o tratamento com aparelho?",
                             "Vocês fazem harmonização facial?", "E botox?")),
+            ClienteExemplo("Pedro Alves", "5511987650004", "Marca a avaliação sozinho pela IA",
+                           ("oi", "Quero marcar uma avaliação")),
+            ClienteExemplo("Carla Nunes", "5511987650005", "Dor forte vai direto para a Urgência",
+                           ("Estou com muita dor no dente, está inchado",)),
         ),
         exemplos_teste=("Quanto tempo dura o aparelho?", "O que não posso comer depois do clareamento?",
                         "Vocês atendem convênio?", "Fazem harmonização facial?"),
+        dominio="sorrisopleno.com.br",
+        filas=(
+            FilaModelo("Recepção", "Agendamentos, remarcações e dúvidas gerais", "azul",
+                       ("avaliacao", "limpeza", "clareamento", "estetica"), padrao=True),
+            FilaModelo("Orçamentos", "Planos de tratamento, valores, convênio e parcelamento", "ambar",
+                       ("implante", "ortodontia")),
+            FilaModelo("Urgência", "Dor, dente quebrado, inchaço: encaixe no mesmo dia", "vermelho",
+                       ("emergencia", "canal")),
+            FilaModelo("Pós-tratamento", "Acompanhamento depois de cirurgia, canal ou clareamento", "verde"),
+        ),
+        equipe=(
+            MembroEquipe("Dra. Helena Martins", "helena", "GESTOR",
+                         ("Recepção", "Orçamentos", "Urgência", "Pós-tratamento")),
+            MembroEquipe("Fernanda Rocha", "fernanda", "ATENDENTE", ("Recepção", "Urgência")),
+            MembroEquipe("Priscila Andrade", "priscila", "ATENDENTE", ("Recepção", "Pós-tratamento")),
+            MembroEquipe("Lucas Moreira", "lucas", "ATENDENTE", ("Orçamentos", "Urgência")),
+        ),
+        etiquetas=(
+            ("Primeira consulta", "verde"), ("Orçamento enviado", "ambar"), ("Convênio", "azul"),
+            ("Particular", "cinza"), ("Retorno", "roxo"), ("Faltou", "vermelho"),
+        ),
+        respostas_rapidas=(
+            ("horarios", "Horários livres", "Tenho estes horários para a sua avaliação: amanhã às 15h ou quinta às 9h. "
+             "Qual fica melhor para você?"),
+            ("confirmar", "Confirmar consulta", "Consulta confirmada! Chegue 10 minutos antes e traga um documento "
+             "com foto e a carteirinha do convênio, se tiver. Até lá! 😊"),
+            ("endereco", "Endereço", "Ficamos na Rua das Acácias, 450 – sala 302, Centro, com estacionamento "
+             "conveniado no prédio."),
+            ("pix", "Pagamento por Pix", "Pode fazer o Pix para a chave financeiro@sorrisopleno.com.br e me mandar o "
+             "comprovante por aqui, por favor."),
+            ("orcamento", "Orçamento", "Seu plano de tratamento ficou pronto. Posso te mandar os valores e as opções "
+             "de parcelamento por aqui?"),
+            ("posextracao", "Cuidados pós-extração", "Nas primeiras 24 horas: nada de bochecho, cuspir com força, "
+             "fumar ou comer coisas quentes. Use gelo no rosto 20 minutos a cada hora. Qualquer sangramento que "
+             "não pare, me chame aqui."),
+        ),
+        orientacoes=(
+            ("Dor forte vai direto para a Urgência",
+             "Se o paciente falar de dor forte, dente quebrado, inchaço ou sangramento, não tente resolver: "
+             "encaminhe para a fila Urgência.",
+             ("dor forte", "muita dor", "dente quebrou", "quebrei o dente", "dente quebrado", "inchado", "inchaco",
+              "sangrando", "sangramento"), "Urgência"),
+            ("Nunca dar diagnóstico nem indicar remédio",
+             "Não diga o que o paciente tem e não indique remédio ou dose. Oriente a marcar uma avaliação com o "
+             "dentista.", (), None),
+            ("Preço de tratamento só depois da avaliação",
+             "Implante, aparelho e lentes só têm valor fechado depois da avaliação. Diga que a avaliação é gratuita "
+             "e ofereça os horários livres.", (), None),
+            ("Pedido de parcelamento ou desconto vai para Orçamentos",
+             "Se o paciente quiser negociar desconto ou parcelamento de um tratamento, encaminhe para Orçamentos.",
+             ("desconto", "negociar", "parcelar o tratamento", "parcelar o implante", "parcelar o aparelho"),
+             "Orçamentos"),
+        ),
     ),
     "imobiliaria": ModeloNegocio(
         codigo="imobiliaria",
@@ -407,7 +511,6 @@ MODELOS: dict[str, ModeloNegocio] = {
             "resposta_interesse": "Perfeito! Anotei: *{interesse}*. Pode me perguntar sobre documentos, "
                                   "financiamento ou custos, ou já chamo um corretor para te mostrar as opções.",
             "expediente": {**EXPEDIENTE_COMERCIAL, "5": ["09:00", "14:00"]},
-            "atendentes": ["Roberto", "Sílvia", "Tiago"],
             "interesses": [
                 {"codigo": "comprar_apto", "rotulo": "Comprar apartamento",
                  "palavras": ["comprar apartamento", "comprar um apartamento", "comprar apto"]},
@@ -431,6 +534,11 @@ MODELOS: dict[str, ModeloNegocio] = {
                         "Posso visitar o imóvel?", "Quais bairros vocês atendem?", "Quanto custa avaliar meu imóvel?"),
         sem_resposta_demo=("Vocês fazem temporada pelo Airbnb?", "Tem terreno rural?",
                            "Aceitam permuta com carro?"),
+        respostas_equipe_demo=(
+            "Temporada não, trabalhamos com locação a partir de 12 meses.",
+            "Rural não temos no momento, só terrenos urbanos em condomínio.",
+            "Permuta com carro depende do proprietário. Posso consultar no imóvel que você gostou.",
+        ),
         memorias_demo=("Preciso de fiador?", "Vocês ajudam com financiamento?", "Qual a comissão de venda?"),
         conversa_atendente=("Separei 3 opções no seu perfil. Podemos visitar no sábado de manhã?",
                             "Sábado às 10h está ótimo", "Combinado! Te encontro no primeiro imóvel às 10h. 😊"),
@@ -447,7 +555,22 @@ MODELOS: dict[str, ModeloNegocio] = {
         ),
         exemplos_teste=("Posso usar o FGTS?", "Quanto custa a escritura?", "Preciso de fiador?",
                         "Aceitam permuta com carro?"),
+        dominio="moradanova.com.br",
+        filas=(
+            FilaModelo("Vendas", "Compra de imóveis e lançamentos", "azul",
+                       ("comprar_apto", "comprar_casa", "lancamentos", "comercial"), padrao=True),
+            FilaModelo("Locação", "Aluguel e documentação", "verde", ("alugar",)),
+            FilaModelo("Captação", "Quem quer vender ou anunciar", "ambar", ("vender",)),
+        ),
+        equipe=(
+            MembroEquipe("Marta Souza", "marta", "GESTOR", ("Vendas", "Locação", "Captação")),
+            MembroEquipe("Roberto", "roberto", "ATENDENTE", ("Vendas", "Captação")),
+            MembroEquipe("Sílvia", "silvia", "ATENDENTE", ("Locação",)),
+            MembroEquipe("Tiago", "tiago", "ATENDENTE", ("Vendas",)),
+        ),
+        etiquetas=(("Visita marcada", "verde"), ("Proposta enviada", "ambar"), ("Financiamento", "azul")),
+        respostas_rapidas=(("visita", "Marcar visita", "Podemos visitar no sábado de manhã? Qual horário fica bom?"),),
     ),
 }
 
-MODELO_PADRAO = "moveis"
+MODELO_PADRAO = "clinica"

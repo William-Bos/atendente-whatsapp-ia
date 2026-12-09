@@ -24,7 +24,7 @@ from app.schemas import (
     TrechoEncontradoOut,
     TrechoOut,
 )
-from app.servicos import memoria, negocio
+from app.servicos import copiloto, memoria, negocio, orientacoes
 from app.servicos.conhecimento import ArquivoInvalido, buscar_trechos, extrair_texto, indexar_documento
 
 rotas = APIRouter(prefix="/api/treinamento", tags=["treinamento da IA"])
@@ -130,6 +130,13 @@ def testar(corpo: TesteIn, sessao: SessaoDep, ia: Annotated[ProvedorIA, Depends(
                             cobertura=round(t.cobertura, 2))
         for t in trechos
     ]
+    regras = orientacoes.publicadas(sessao, incluir_rascunhos=corpo.incluir_rascunhos)
+    achou = orientacoes.encaminhamento(regras, corpo.pergunta)
+    if achou is not None:
+        orientacao, fila = achou
+        return TesteOut(intencao="encaminhar", resposta=f"(a conversa vai direto para a fila {fila.nome})",
+                        origem="orientacao", fontes=[], orientacao=orientacao.titulo, fila=fila.nome,
+                        trechos=trechos_out)
     lembrada = memoria.buscar(sessao, corpo.pergunta)
     if lembrada is not None:
         m = lembrada.memoria
@@ -141,13 +148,15 @@ def testar(corpo: TesteIn, sessao: SessaoDep, ia: Annotated[ProvedorIA, Depends(
         mensagem=corpo.pergunta,
         faqs=[FaqContexto(f.id, f.pergunta, f.resposta, f.palavras_chave) for f in faqs],
         **dados_para_ia(negocio.carregar(sessao)),
+        orientacoes=orientacoes.instrucoes(regras),
         trechos=[
             TrechoContexto(t.id, t.documento, t.texto, t.cobertura, t.termos_encontrados, t.documento_id)
             for t in trechos
         ],
     ))
     texto = resposta.texto or {
-        Intencao.SAUDACAO: "(cumprimento: o bot mostra o menu de ambientes)",
+        Intencao.SAUDACAO: "(cumprimento: o bot mostra o menu de opções)",
+        Intencao.AGENDAR: "(pedido de horário: a assistente mostra os horários livres da agenda)",
         Intencao.HUMANO: "(pedido de atendente: a conversa vai para a fila)",
         Intencao.NAO_SEI: "(a IA não sabe: pede para reformular e, na 2ª vez, chama um consultor)",
     }.get(resposta.intencao, "")
@@ -161,6 +170,7 @@ def testar(corpo: TesteIn, sessao: SessaoDep, ia: Annotated[ProvedorIA, Depends(
         documento_ids=list(resposta.documento_ids),
         modelo=resposta.modelo,
         rota=("simples" if rota.simples else "difícil") if rota else None,
+        orientacoes_seguidas=[o.titulo for o in regras] if resposta.origem == "groq" else [],
         trechos=trechos_out,
     )
 
@@ -189,9 +199,17 @@ def avaliar_teste(corpo: AvaliarTesteIn, sessao: SessaoDep, relogio: RelogioDep)
 
 @rotas.get("/pendentes", response_model=list[PerguntaPendenteOut])
 def perguntas_pendentes(sessao: SessaoDep):
-    return sessao.scalars(
+    """Pendências com a sugestão de conteúdo: a resposta que a equipe deu ao paciente depois que a IA não soube."""
+    lista = []
+    for pendente in sessao.scalars(
         select(PerguntaPendente).where(PerguntaPendente.resolvida.is_(False)).order_by(PerguntaPendente.id.desc())
-    ).all()
+    ):
+        item = PerguntaPendenteOut.model_validate(pendente)
+        achada = copiloto.resposta_da_equipe(sessao, pendente)
+        if achada:
+            item.sugestao, item.sugestao_autor = achada
+        lista.append(item)
+    return lista
 
 
 @rotas.post("/pendentes/{pendente_id}/ensinar", status_code=201)

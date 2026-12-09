@@ -1,4 +1,4 @@
-"""Simulador de WhatsApp: faz o papel do webhook da Meta durante a demonstração."""
+"""Simulador de WhatsApp: faz o papel do webhook da Meta (o celular do cliente) para testar sem número real."""
 
 from fastapi import APIRouter, HTTPException
 from sqlalchemy import delete, select
@@ -21,12 +21,12 @@ def receber_mensagem(corpo: MensagemClienteIn, atendimento: AtendimentoDep):
 @rotas.get("/conversas/{telefone}", response_model=ConversaDetalhe | None)
 def conversa_do_telefone(telefone: str, sessao: SessaoDep, atendimento: AtendimentoDep):
     conversa = sessao.scalar(select(Conversa).where(Conversa.telefone == telefone))
-    return montar_detalhe(sessao, atendimento, conversa) if conversa else None
+    return montar_detalhe(sessao, atendimento, conversa, interno=False) if conversa else None
 
 
 @rotas.delete("/conversas/{telefone}", status_code=204)
 def recomecar(telefone: str, sessao: SessaoDep):
-    """Apaga conversa e lead do telefone, para recomeçar a demonstração do zero."""
+    """Apaga conversa e lead do telefone, para recomeçar o teste do zero."""
     conversa = sessao.scalar(select(Conversa).where(Conversa.telefone == telefone))
     if conversa is None:
         raise HTTPException(404, "Conversa não encontrada.")

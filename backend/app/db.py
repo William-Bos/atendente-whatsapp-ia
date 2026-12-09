@@ -3,7 +3,6 @@ from collections.abc import Iterator
 
 from sqlalchemy import Engine, create_engine, event
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
-from sqlalchemy.pool import NullPool
 
 from app.config import Configuracoes, obter_configuracoes
 
@@ -19,12 +18,9 @@ def criar_engine(cfg: Configuracoes, url: str | None = None) -> Engine:
 
     - Com `DATABASE_SCHEMA`, toda conexão usa `search_path = <schema>, extensions, public`:
       as tabelas desta demo ficam no schema dela e as extensões (pg_trgm) continuam visíveis.
-    - Na Vercel, sem pool (cada requisição abre e fecha a conexão, de preferência pelo pooler do Supabase).
     - `prepare_threshold=None` desliga prepared statements, que poolers em modo transação não aceitam.
     """
     opcoes: dict = {"pool_pre_ping": True, "connect_args": {"prepare_threshold": None}}
-    if cfg.vercel:
-        opcoes["poolclass"] = NullPool
     engine = create_engine(url or cfg.database_url, **opcoes)
 
     schema = cfg.database_schema

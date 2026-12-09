@@ -3,12 +3,21 @@
 import pytest
 
 from app.dominio.modelos_negocio import MODELOS
-from tests.conftest import Cliente
+from tests.conftest import Cliente, Painel, entrar
+
+
+def email(codigo: str, usuario: str | None = None) -> str:
+    modelo = MODELOS[codigo]
+    usuario = usuario or next(m.usuario for m in modelo.equipe if m.papel == "GESTOR")
+    return f"{usuario}@{modelo.dominio}"
 
 
 def aplicar(cliente, codigo: str, exemplos: bool = False) -> dict:
+    """Aplica o modelo. A equipe é trocada, então o gestor do modelo novo entra de novo."""
     r = cliente.post(f"/api/negocio/modelos/{codigo}/aplicar", params={"exemplos": exemplos})
     assert r.status_code == 200, r.text
+    assert cliente.get("/api/negocio").status_code == 401  # o login antigo era da equipe anterior
+    cliente.headers.update(entrar(cliente, email(codigo)))
     return r.json()
 
 
@@ -48,10 +57,14 @@ def test_clinica_troca_menu_base_de_conhecimento_e_apresentacao_do_atendente(cli
     paciente.diz("quero falar com a recepção")
     conversa = paciente.conversa()
     assert conversa["estado"] == "FILA"
-    r = cliente.post(f"/api/conversas/{conversa['id']}/assumir", json={"atendente": "Fernanda"})
+    assert conversa["fila"]["nome"] == "Orçamentos"  # aparelho é com o time de orçamentos
+    fernanda = Painel(cliente, email("clinica", "fernanda"))
+    r = fernanda.post(f"/api/conversas/{conversa['id']}/assumir")
+    assert r.status_code == 409 and "fila que não é sua" in r.json()["detail"]
+    r = Painel(cliente, email("clinica", "lucas")).post(f"/api/conversas/{conversa['id']}/assumir")
     assert r.status_code == 200
     ultima = paciente.conversa()["mensagens"][-1]["texto"]
-    assert "Aqui é Fernanda, da recepção da Sorriso Pleno Odontologia" in ultima
+    assert "Aqui é Lucas, da recepção da Sorriso Pleno Odontologia" in ultima
 
 
 def test_imobiliaria_identifica_interesse_pelo_texto(cliente):
@@ -66,7 +79,7 @@ def test_imobiliaria_identifica_interesse_pelo_texto(cliente):
     assert metricas["leadsPorInteresse"][0]["rotulo"] == "Alugar imóvel"
     config = cliente.get("/api/config").json()
     assert config["nomeLoja"] == "Morada Nova Imóveis"
-    assert config["atendentes"] == ["Roberto", "Sílvia", "Tiago"]
+    assert [a["nome"] for a in cliente.get("/api/equipe").json()] == ["Marta Souza", "Roberto", "Sílvia", "Tiago"]
     assert config["clientesExemplo"][1]["roteiro"] == "Pede um corretor"
 
 
@@ -85,11 +98,11 @@ def test_aplicar_modelo_apaga_dados_do_negocio_anterior(cliente, maria):
 def test_aplicar_com_exemplos_gera_conversas_do_nicho(cliente):
     aplicar(cliente, "imobiliaria", exemplos=True)
     metricas = cliente.get("/api/metricas").json()
-    assert metricas["totalLeads"] == 22
+    assert metricas["totalLeads"] == 30  # 22 da semana + 8 de agora
     rotulos = {i["rotulo"] for i in metricas["leadsPorInteresse"]}
     assert rotulos <= {"Comprar apartamento", "Comprar casa", "Alugar imóvel", "Vender meu imóvel",
                        "Lançamentos na planta", "Imóvel comercial", "Não informado"}
-    assert len(cliente.get("/api/treinamento/memoria").json()) == 3
+    assert len(cliente.get("/api/treinamento/memoria").json()) >= 3  # aprovadas no início + 👍 da equipe
     assert cliente.get("/api/treinamento/pendentes").json()  # perguntas que a base não cobre
 
 
@@ -97,7 +110,7 @@ def test_aplicar_com_exemplos_gera_conversas_do_nicho(cliente):
 def test_roteiros_do_simulador_funcionam_em_cada_modelo(cliente, codigo):
     """As frases prontas de cada persona fazem o que o roteiro promete."""
     aplicar(cliente, codigo)
-    resolve, pede_humano, documento = MODELOS[codigo].clientes
+    resolve, pede_humano, documento, *_ = MODELOS[codigo].clientes
 
     zap = Cliente(cliente, resolve.telefone, resolve.nome)
     for frase in resolve.sugestoes:
@@ -142,7 +155,7 @@ def perfil_editado(cliente, **mudancas) -> dict:
 def test_editar_configuracoes(cliente, relogio, maria):
     dados = perfil_editado(
         cliente, nome="Ateliê Ponto Firme", emoji="🧵", pergunta_menu="O que você quer costurar?",
-        expediente={"0": ["10:00", "16:30"]}, atendentes=["Dona Lu"],
+        expediente={"0": ["10:00", "16:30"]},
         interesses=[{"rotulo": "Ajuste de roupa", "palavras": ["ajuste", "barra"]}, {"rotulo": "Vestido de festa"}],
     )
     dados["perguntaMenu"] = dados.pop("pergunta_menu")
@@ -163,7 +176,6 @@ def test_editar_configuracoes(cliente, relogio, maria):
     relogio.avancar(hours=1)  # segunda 15h: ainda aberto até 16h30
     fila = maria.diz("quero falar com uma pessoa")[0]["texto"]
     assert "1º* da fila" in fila
-    assert cliente.get("/api/config").json()["atendentes"] == ["Dona Lu"]
 
 
 def test_fora_do_horario_configurado_avisa_quando_abre(cliente, relogio, maria):
@@ -176,8 +188,6 @@ def test_fora_do_horario_configurado_avisa_quando_abre(cliente, relogio, maria):
 
 @pytest.mark.parametrize("mudanca,erro", [
     ({"respostaInteresse": "Anotado!"}, "{interesse}"),
-    ({"atendentes": []}, "pelo menos um atendente"),
-    ({"atendentes": ["Ana", "ana"]}, "mesmo nome"),
     ({"interesses": []}, "pelo menos uma opção"),
     ({"interesses": [{"rotulo": f"Opção {i}"} for i in range(10)]}, "no máximo 9"),
     ({"expediente": {"0": ["18:00", "09:00"]}}, "antes do fechamento"),
@@ -193,3 +203,19 @@ def test_configuracao_invalida(cliente, mudanca, erro):
 
 def test_modelo_inexistente(cliente):
     assert cliente.post("/api/negocio/modelos/padaria/aplicar").status_code == 404
+
+
+def test_personas_da_clinica_marcam_avaliacao_e_vao_para_urgencia(cliente):
+    aplicar(cliente, "clinica")
+    *_, marca, urgencia = MODELOS["clinica"].clientes
+    zap = Cliente(cliente, marca.telefone, marca.nome)
+    for frase in marca.sugestoes:
+        resposta = zap.diz(frase)
+    horarios = [o["id"] for o in resposta[-1]["opcoes"] if o["id"].startswith("agenda_")]
+    assert horarios
+    zap.toca(horarios[0])
+    assert "ficou marcada" in zap.conversa()["mensagens"][-1]["texto"]
+
+    zap = Cliente(cliente, urgencia.telefone, urgencia.nome)
+    zap.diz(urgencia.sugestoes[0])
+    assert (zap.conversa()["fila"]["nome"], zap.conversa()["motivoFila"]) == ("Urgência", "ENCAMINHADA_PELA_IA")

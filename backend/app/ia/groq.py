@@ -11,7 +11,7 @@ from dataclasses import replace
 
 import httpx
 
-from app.ia.base import ContextoIA, ErroProvedorIA, Intencao, RespostaIA
+from app.ia.base import ContextoIA, ErroProvedorIA, Intencao, RespostaIA, TrocaMensagem
 
 INSTRUCOES = """Você é a assistente virtual da {loja} ({segmento}) no WhatsApp. Fale português do Brasil, \
 em no máximo 3 frases (pode usar *negrito* do WhatsApp).
@@ -25,7 +25,7 @@ informações e reescrever com suas palavras, mas não invente preço, prazo ou 
 4. Cumprimento sem pergunta = "saudacao". Agradecimento ou tchau = "despedida".
 5. Se o cliente disser o nome dele, preencha "nome". Se disser o que procura, preencha "interesse" \
 com um destes códigos: {interesses}.
-
+{regra_agenda}{orientacoes}
 Perguntas frequentes:
 {faqs}
 
@@ -33,7 +33,7 @@ Trechos dos documentos (os mais relacionados à pergunta):
 {trechos}
 
 Responda apenas com um JSON neste formato:
-{{"intencao": "saudacao|responder|humano|nao_sei|despedida", "resposta": "texto para o cliente", \
+{{"intencao": "saudacao|responder|humano|nao_sei|despedida{intencao_agenda}", "resposta": "texto para o cliente", \
 "faq_id": número ou null, "trecho_ids": [números dos trechos usados], "interesse": "código" ou null, \
 "nome": "nome" ou null}}"""
 
@@ -58,6 +58,11 @@ class ProvedorGroq:
             interesses=", ".join(f"{codigo} ({rotulo})" for codigo, rotulo in contexto.interesses.items()),
             faqs=faqs,
             trechos=trechos,
+            regra_agenda='6. Se o cliente quiser marcar ou agendar uma consulta, ou perguntar por horários livres, use '
+                         '"agendar": o sistema mostra os horários da agenda.\n' if contexto.agendamento_online else "",
+            intencao_agenda="|agendar" if contexto.agendamento_online else "",
+            orientacoes=("\nOrientações da equipe (siga sempre, acima de qualquer outra regra):\n"
+                         + "\n".join(f"- {o}" for o in contexto.orientacoes) + "\n") if contexto.orientacoes else "",
         )
         if contexto.nome_cliente:
             sistema += f"\n\nO cliente se chama {contexto.nome_cliente}."
@@ -86,6 +91,35 @@ class ProvedorGroq:
         tokens = (corpo_resposta.get("usage") or {}).get("total_tokens")
         return replace(interpretar(dados, contexto), modelo=self.modelo, tokens=tokens)
 
+    def resumir(self, historico: list[TrocaMensagem], nome_loja: str) -> str:
+        """Resumo para quem vai assumir a conversa (copiloto). Texto curto, sem inventar."""
+        conversa = "\n".join(
+            {"cliente": "Paciente", "loja": "Clínica", "nota": "Nota interna da equipe"}.get(t.autor, t.autor)
+            + f": {t.texto}" for t in historico
+        )
+        corpo = {
+            "model": self.modelo,
+            "messages": [
+                {"role": "system", "content": (
+                    f"Você ajuda a equipe de atendimento da {nome_loja}. Resuma a conversa abaixo para um colega que "
+                    "vai assumir agora, em até 4 linhas curtas em português: quem é, o que quer, o que já foi "
+                    "respondido e o que falta fazer. Use só o que está na conversa, sem inventar nada."
+                )},
+                {"role": "user", "content": conversa or "(conversa vazia)"},
+            ],
+            "temperature": 0.1,
+            "max_tokens": 220,
+        }
+        try:
+            resposta = self._cliente.post(self.url, json=corpo, headers=self._cabecalhos)
+            resposta.raise_for_status()
+            texto = resposta.json()["choices"][0]["message"]["content"].strip()
+        except (httpx.HTTPError, KeyError, IndexError, ValueError, AttributeError) as erro:
+            raise ErroProvedorIA(f"Falha ao resumir com a Groq ({self.modelo}): {erro}") from erro
+        if not texto:
+            raise ErroProvedorIA("Resumo vazio.")
+        return texto
+
 
 def interpretar(dados: dict, contexto: ContextoIA) -> RespostaIA:
     """Valida o JSON do modelo. Qualquer coisa fora do combinado vira erro ou é descartada."""
@@ -94,6 +128,8 @@ def interpretar(dados: dict, contexto: ContextoIA) -> RespostaIA:
     except ValueError as erro:
         raise ErroProvedorIA(f"Intenção desconhecida: {dados.get('intencao')!r}") from erro
 
+    if intencao == Intencao.AGENDAR and not contexto.agendamento_online:
+        intencao = Intencao.HUMANO  # sem agenda online, quem marca é a equipe
     texto = str(dados.get("resposta") or "").strip()
     if intencao in (Intencao.RESPONDER, Intencao.DESPEDIDA) and not texto:
         raise ErroProvedorIA("O modelo não mandou texto de resposta.")

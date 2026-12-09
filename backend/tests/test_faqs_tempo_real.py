@@ -23,7 +23,8 @@ def test_crud_da_base_de_conhecimento_e_ia_usa_pergunta_nova(cliente):
 
 
 def test_painel_recebe_eventos_em_tempo_real(cliente):
-    with cliente.websocket_connect("/api/ws") as ws:
+    token = cliente.headers["Authorization"].removeprefix("Bearer ")
+    with cliente.websocket_connect(f"/api/ws?token={token}") as ws:
         Cliente(cliente, "5511966660000", "Rita").diz("oi")
         eventos = [ws.receive_json() for _ in range(3)]
 
@@ -37,4 +38,12 @@ def test_painel_recebe_eventos_em_tempo_real(cliente):
 def test_config_informa_provedor(cliente):
     config = cliente.get("/api/config").json()
     assert config["provedorIa"] == "simulado"
-    assert config["atendentes"] == ["Ana", "Bruno", "Carla"]
+    assert "Agendou consulta" in config["motivosEncerramento"]
+
+
+def test_tempo_real_sem_login_so_com_telefone(cliente):
+    import pytest
+    from starlette.websockets import WebSocketDisconnect
+
+    with pytest.raises(WebSocketDisconnect), cliente.websocket_connect("/api/ws") as ws:
+        ws.receive_json()
