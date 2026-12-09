@@ -110,27 +110,28 @@ export function ModalTransferir({ conversa, aoFechar }: { conversa: ConversaDeta
         </div>
       )}
 
-      <label className="mt-4 block">
-        <span className="flex items-center gap-1">
+      <div className="mt-4">
+        <div className="flex flex-wrap items-center gap-x-1">
           <span className="text-sm font-medium text-slate-700">Nota para quem recebe</span>
           <span className="text-xs text-slate-400">(só a equipe vê)</span>
           <button
             type="button"
             onClick={() => resumir.mutate()}
             disabled={resumir.isPending}
-            className="ml-auto rounded-md px-2 py-0.5 text-xs font-medium text-violet-700 hover:bg-violet-50 disabled:opacity-50"
+            className="ml-auto rounded-md px-2 py-0.5 text-xs font-medium whitespace-nowrap text-violet-700 hover:bg-violet-50 disabled:opacity-50"
           >
-            {resumir.isPending ? 'Resumindo…' : '✨ Preencher com o resumo da conversa'}
+            {resumir.isPending ? 'Resumindo…' : '✨ Usar o resumo da conversa'}
           </button>
-        </span>
+        </div>
         <textarea
           value={nota}
           onChange={(e) => setNota(e.target.value)}
+          aria-label="Nota para quem recebe"
           rows={nota.includes('\n') ? 5 : 2}
           placeholder="Ex.: quer parcelar o implante, já passei o valor da avaliação"
           className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm outline-none focus:border-zap-verde"
         />
-      </label>
+      </div>
       {transferir.isError && <p className="mt-2 text-sm text-red-600">{transferir.error.message}</p>}
     </Modal>
   )

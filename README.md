@@ -1,73 +1,102 @@
-# Atendente de WhatsApp com IA e passagem para humano
+# Central de atendimento no WhatsApp com IA para clínicas
 
-> **Projeto de demonstração (portfólio).** As empresas (*Aurora Móveis Planejados*, *Sorriso Pleno Odontologia* e *Morada Nova Imóveis*), os clientes e os dados são fictícios, e o WhatsApp é simulado: nenhuma mensagem sai para o WhatsApp real.
+Painel de atendimento para a recepção de uma clínica odontológica: uma assistente virtual responde os pacientes no WhatsApp 24 horas e, quando precisa de gente, a conversa entra na **fila do setor certo** e vai sozinha para quem está disponível. A equipe atende, transfere entre filas e pessoas, usa etiquetas, notas internas e respostas rápidas, e a gestão acompanha tudo em tempo real.
 
-Uma assistente virtual responde os clientes no WhatsApp 24 horas com base na **base de conhecimento** do negócio (perguntas frequentes e documentos como catálogo e políticas), registra cada contato como **lead** (nome, telefone e o que ele procura) e, quando o cliente pede uma pessoa ou a IA não sabe a resposta, coloca a conversa numa **fila** para um atendente humano. O atendente assume pelo painel, conversa em tempo real e devolve o cliente para a IA quando terminar.
+A IA segue o modelo dos produtos grandes de atendimento (Intercom Fin, Zendesk AI): responde só com o que está na **base de conhecimento**, obedece às **orientações da equipe**, **marca a avaliação** sozinha na agenda, é **testada antes de publicar** e tem um **ciclo de melhoria** (desempenho, sugestões de conteúdo a partir das respostas da equipe e copiloto para quem atende). Os modelos são open source (Llama) pela API da Groq; sem chave, uma IA por regras responde e tudo continua funcionando.
 
-O mesmo sistema serve para **qualquer negócio**: na tela de *Configurações* você troca nome, horário, atendentes, o que o cliente procura e o tom de voz da IA, ou aplica um dos **modelos prontos** (móveis planejados, clínica odontológica e imobiliária) com base de conhecimento e conversas de exemplo.
+A clínica (*Sorriso Pleno Odontologia*), a equipe e os pacientes são fictícios. O WhatsApp é simulado nesta versão: as mensagens não saem pelo WhatsApp real.
 
-A IA usa modelos **open source (Llama) pela API da Groq**. Sem chave, o projeto roda com uma IA simulada por regras, então dá para testar tudo sem conta nenhuma.
+**Online:** https://atendente-whatsapp-ia-front.vercel.app · entre com `fernanda@sorrisopleno.com.br` (recepção) ou `helena@sorrisopleno.com.br` (gestora), senha `painel123`. Use *Testar no celular* para ser o paciente.
 
-**Demo online:** https://atendente-whatsapp-ia-front.vercel.app (com IA da Groq; o primeiro acesso pode levar alguns segundos)
+![Início da recepcionista: filas agora, equipe e suas conversas](docs/prints/01-inicio.png)
 
-![Início do painel: resumo do atendimento e guia para testar em 1 minuto](docs/prints/00-inicio.png)
+## O que resolve
 
-**Como testar:** clique em *Testar como cliente* no menu. O celular abre ao lado do painel: pergunte algo, peça um atendente e veja a conversa chegar em *Conversas*.
-
-## O que mostra
-
-| Problema real de quem atende pelo WhatsApp | Como o projeto resolve |
+| Problema real da recepção | Como o sistema resolve |
 | --- | --- |
-| Perguntas repetidas (prazo, pagamento, garantia) tomam o dia do vendedor | A IA responde com base numa base de conhecimento que o dono edita no painel |
-| IA que inventa preço ou condição | A IA só responde com o que a busca achou na base e cita a fonte. Se não souber duas vezes seguidas, chama um humano |
-| Dono quer "treinar" a IA sem programador | Base de conhecimento no painel: cola texto ou envia .txt/.md/.pdf e vale na hora |
-| Resposta errada que se repete | Atendente marca 👍/👎. A certa vira memória; a errada vira pendência para ensinar |
-| Custo de IA com perguntas repetidas | Pergunta parecida com uma já aprovada sai da memória, sem chamar a IA (0 token) |
-| Qual modelo usar? | Roteamento (modelo pequeno no simples, grande no difícil) e uma prova que compara os modelos com as respostas aprovadas |
-| Cliente que quer falar com gente e fica preso no robô | "Atendente", "consultor", "corretor" ou "recepção" levam direto para a fila, com a posição informada |
-| Cliente esperando sem saber se alguém vai responder | Fora do horário, o bot avisa quando o time volta (ex.: "segunda às 9h") |
-| Dois vendedores respondendo o mesmo cliente | Só quem assumiu pode responder; "pegar próximo" usa `SELECT ... FOR UPDATE SKIP LOCKED` |
-| Contatos que se perdem no celular | Todo cliente vira lead com interesse e status (novo, em atendimento, convertido, perdido) |
-| Cada negócio é diferente | Configurações por tela (horário, atendentes, opções do menu, tom de voz) e modelos prontos por nicho |
-| Dono sem números | Métricas: leads por dia e por interesse, % resolvido só pela IA, espera média na fila, motivos de transferência |
+| Todo mundo responde todo mundo no mesmo celular | Login por pessoa; cada conversa tem dono, e só ele responde |
+| Paciente de implante caindo com quem só marca limpeza | **Filas por setor** (Recepção, Orçamentos, Urgência, Pós-tratamento); o que o paciente procura escolhe a fila |
+| Uma recepcionista afogada e outra parada | **Distribuição automática**: vai para quem está disponível, faz parte da fila e tem vaga (limite de conversas), com menos conversas e há mais tempo sem receber |
+| Passar o paciente e ele ter que explicar tudo de novo | **Transferir** para outra fila ou direto para uma pessoa, com nota; o copiloto preenche a nota com o **resumo da conversa** |
+| Combinados internos que o paciente não pode ver | **Notas internas** na conversa e **etiquetas** (convênio, orçamento enviado, primeira consulta) com filtro |
+| Paciente com dor esperando na fila geral | **Orientação** com palavras-gatilho: "muita dor", "inchado" vão direto para a Urgência, sem passar pela IA |
+| IA que dá diagnóstico ou inventa preço | Orientações da equipe (nunca diagnosticar, preço só depois da avaliação) vão em toda resposta; a IA só usa a base e cita a fonte |
+| Recepção ocupada marcando horário | A IA **mostra os horários livres e marca a avaliação** sozinha; nunca marca o mesmo horário duas vezes |
+| Mudar a IA sem saber se vai quebrar | Toda orientação nasce **rascunho** e é testada em "Testar a IA" antes de publicar |
+| Não saber o que a IA resolve | **Desempenho da IA**: % resolvido sozinho, por que passou para a equipe, conteúdo mais usado, acerto nas avaliações |
+| A mesma pergunta sem resposta toda semana | A resposta que a equipe deu ao paciente vira **sugestão de conteúdo**; um clique ensina a IA |
+| Responder rápido sem errar | **Copiloto**: rascunho da resposta com a fonte (a pessoa revisa e envia) e respostas rápidas com "/" |
 
 ## Telas
 
-| Testar como cliente, com o painel ao lado | Simulador com o que acontece por trás |
+| Entrar | Conversa com resumo do copiloto |
 | --- | --- |
-| ![Testar como cliente](docs/prints/10-testar-como-cliente.png) | ![Simulador](docs/prints/01-simulador.png) |
+| ![Login](docs/prints/00-login.png) | ![Conversa](docs/prints/02-conversa.png) |
 
-| Painel de atendimento em tempo real | IA não sabe e transfere |
+| Copiloto: rascunho com a fonte | Transferir com o resumo como nota |
 | --- | --- |
-| ![Painel de atendimento](docs/prints/03-atendimento.png) | ![IA transfere para humano](docs/prints/02-ia-transfere.png) |
+| ![Copiloto](docs/prints/03-copiloto.png) | ![Transferir](docs/prints/04-transferir.png) |
 
-| Base de conhecimento: testar a IA e ver a busca | Memória de respostas aprovadas |
+| Paciente marca a avaliação pelo WhatsApp | Equipe e filas |
 | --- | --- |
-| ![Base de conhecimento](docs/prints/05-base-conhecimento.png) | ![Memória](docs/prints/06-memoria.png) |
+| ![Agenda pelo WhatsApp](docs/prints/05-agenda-pelo-whatsapp.png) | ![Equipe e filas](docs/prints/06-equipe-filas.png) |
 
-| Leads e métricas | Pendências para ensinar a IA |
+| Agenda | Desempenho da IA |
 | --- | --- |
-| ![Leads e métricas](docs/prints/04-leads-metricas.png) | ![Pendências](docs/prints/07-pendencias.png) |
-| **Configurações e modelos prontos** | **O mesmo sistema como clínica odontológica** |
-| ![Configurações](docs/prints/08-configuracoes.png) | ![Clínica](docs/prints/09-clinica.png) |
+| ![Agenda](docs/prints/07-agenda.png) | ![Desempenho da IA](docs/prints/08-desempenho-ia.png) |
+
+| Nova orientação (encaminha para a fila) | Orientações publicadas e rascunhos |
+| --- | --- |
+| ![Nova orientação](docs/prints/09-nova-orientacao.png) | ![Orientações](docs/prints/10-orientacoes.png) |
+
+| Testar o rascunho antes de publicar | Sugestões de conteúdo vindas da equipe |
+| --- | --- |
+| ![Testar](docs/prints/11-testar-rascunho.png) | ![Sugestões](docs/prints/12-sugestoes.png) |
 
 ## A lógica
 
-### Um sistema, qualquer negócio
+### Filas e distribuição automática
 
-Nada do nicho fica no código. O perfil do negócio (tabela `negocio`) guarda nome, segmento, tom de voz, como o atendente se apresenta, horário por dia da semana, atendentes e as opções do que o cliente procura, cada uma com as palavras que a indicam. Menu, mensagens do bot, horário, validação de leads, métricas e as instruções da Groq leem esse perfil.
+```
+paciente pede atendimento ──▶ fila do que ele procura (implante → Orçamentos; resto → fila padrão)
+                               │
+                               ▼
+              pg_advisory_xact_lock (uma distribuição por vez)
+                               │
+     candidatos = ONLINE, membros da fila, conversas < limite
+                               │
+     escolhe: menos conversas → recebeu há mais tempo → fila anda por ordem de chegada
+```
 
-Um **modelo pronto** (`dominio/modelos_negocio.py`) junta perfil, perguntas frequentes, um documento e o roteiro das conversas de exemplo. Aplicar um modelo troca tudo isso de uma vez e apaga as conversas, os leads e a memória do negócio anterior. Editar só as configurações mantém a base de conhecimento. Os testes rodam os roteiros do simulador nos três modelos, para garantir que cada nicho funciona de ponta a ponta.
+- Quem entra em **pausa** ou sai não recebe; quando alguém fica disponível ou libera vaga, a fila anda na hora.
+- **Pegar a próxima** usa `SELECT ... FOR UPDATE SKIP LOCKED`: duas pessoas clicando juntas nunca pegam o mesmo paciente.
+- **Transferir para fila** devolve a conversa para a espera (com a espera original contando nas métricas); **para pessoa** atribui direto, mesmo acima do limite, porque é uma decisão humana.
+- Toda passagem grava um evento (`DISTRIBUIDA`, `TRANSFERIDA_FILA`, `TRANSFERIDA_ATENDENTE`, `ENCAMINHADA_PELA_IA`) com a nota, que aparece no "Caminho da conversa".
+- Atendente vê as filas dele; só a gestão configura filas, equipe, etiquetas e orientações.
+
+### A IA como nos produtos grandes
+
+| Peça | Como funciona aqui |
+| --- | --- |
+| **Fontes** | Perguntas frequentes + documentos, buscados com full-text em português (RAG). A IA cita a fonte e não responde o que a base não cobre |
+| **Orientações** | Regras da equipe que vão no prompt de toda resposta. Com palavras-gatilho e fila, encaminham de forma determinística antes da memória e da IA |
+| **Ações** | Com a agenda ligada, a intenção `agendar` mostra os horários livres (lista do WhatsApp) e marca. Índice único parcial no Postgres (`inicio WHERE status = 'AGENDADO'`) + savepoint impedem dois pacientes no mesmo horário |
+| **Testar antes de publicar** | Orientação nova é rascunho; "Testar a IA" com "incluir rascunhos" mostra o que aconteceria, sem afetar pacientes |
+| **Ciclo de melhoria** | Desempenho (resolução, motivos de passagem, conteúdo usado, 👍/👎), pendências do que a IA não soube e **sugestão** com a resposta que a equipe deu |
+| **Copiloto** | Resumo da conversa (Groq; sem Groq, montado pelos dados da conversa) e rascunho de resposta com a fonte. Nada é enviado sem a pessoa revisar |
 
 ### Máquina de estados da conversa
 
 ```mermaid
 stateDiagram-v2
     [*] --> BOT
-    BOT --> FILA: cliente pede atendente<br/>ou IA não sabe 2x
-    FILA --> BOT: cliente sai da fila
-    FILA --> HUMANO: atendente assume
+    BOT --> FILA: paciente pede atendimento,<br/>IA não sabe 2x ou orientação encaminha
+    FILA --> FILA: transferida para outra fila
+    FILA --> BOT: paciente sai da fila
+    FILA --> HUMANO: distribuída ou assumida
     BOT --> HUMANO: atendente assume
+    HUMANO --> FILA: transferida para outra fila
+    HUMANO --> HUMANO: transferida para outra pessoa
     HUMANO --> BOT: atendente devolve para a IA
     BOT --> ENCERRADA: encerrar
     FILA --> ENCERRADA: encerrar
@@ -121,7 +150,7 @@ Atendimento ──▶ ProvedorIA (interface)
                   └── ProvedorComReserva  tenta a Groq; se cair, responde com o simulado
 ```
 
-O JSON do modelo é validado antes de usar: intenção desconhecida ou resposta vazia vira erro (e cai no simulado), e um `faq_id` ou interesse que não existe é descartado. O WhatsApp segue a mesma ideia: o atendimento só conhece a interface `MensageiroWhatsApp`, e a implementação desta demonstração (`MensageiroSimulado`) grava no banco. Trocar pela API oficial da Meta não mexe nas regras.
+O JSON do modelo é validado antes de usar: intenção desconhecida ou resposta vazia vira erro (e cai no simulado), e um `faq_id` ou interesse que não existe é descartado. O WhatsApp segue a mesma ideia: o atendimento só conhece a interface `MensageiroWhatsApp`, e a implementação desta versão (`MensageiroSimulado`) grava no banco. Trocar pela API oficial da Meta não mexe nas regras.
 
 ## Tecnologias
 
@@ -144,10 +173,10 @@ docker compose up --build
 
 Abra http://localhost:8080. A API fica em http://localhost:8000 e a documentação interativa em http://localhost:8000/docs.
 
-Para o painel não começar vazio, gere uma semana de conversas fictícias (ou use *Configurações → modelo pronto*, que já gera):
+Para o painel não começar vazio, aplique o modelo da clínica e gere uma semana de conversas fictícias:
 
 ```bash
-docker compose exec backend python -m app.popular_demo
+docker compose exec backend python -m app.popular_demo --modelo clinica
 ```
 
 ### Sem Docker (desenvolvimento)
@@ -159,7 +188,7 @@ Precisa de Python 3.12+, [uv](https://docs.astral.sh/uv/), Node 22 e um PostgreS
 cd backend
 uv sync
 uv run alembic upgrade head
-uv run python -m app.popular_demo     # opcional
+uv run python -m app.popular_demo --modelo clinica   # opcional: equipe, filas e exemplos
 uv run uvicorn app.main:app --reload  # http://localhost:8000
 
 # frontend (outro terminal)
@@ -177,7 +206,7 @@ O [passo a passo](docs/deploy.md) coloca a demo no ar de graça: banco no Supaba
 1. Crie uma chave gratuita em https://console.groq.com/keys
 2. Coloque em `GROQ_API_KEY` no `.env` (raiz para Docker, `backend/.env` para rodar com uv)
 3. Reinicie o backend. O cabeçalho do painel passa a mostrar `IA: Groq · llama-3.3-70b-versatile`
-4. Em *Base de conhecimento → Prova dos modelos*, rode a prova para comparar os modelos
+4. Em *Base de conhecimento → Comparar modelos*, rode a prova para comparar os modelos
 
 As mensagens aparecem no painel marcadas como `IA · Groq · <modelo>`, `IA · simulada` ou `Memória`, então dá para ver qual modelo respondeu e quando a reserva entrou.
 
@@ -189,31 +218,31 @@ uv run pytest      # precisa do Postgres; usa o banco atendente_teste (veja DATA
 uv run ruff check .
 ```
 
-Os 113 testes cobrem as configurações e os três modelos prontos (roteiros do simulador e exemplos de cada nicho), a base de conhecimento (divisão em trechos, busca, envio de .txt e .pdf, reindexação), a memória (aprovar, reaproveitar sem chamar a IA, vencer quando a fonte muda, correções e pendências), o roteamento entre modelos, a prova, a máquina de estados, o horário de atendimento, a IA simulada, o provedor da Groq (com HTTP falso: formato da requisição, validação da resposta, fallback), os fluxos completos pela API (fila, posição, assumir, conflito entre atendentes, devolver, encerrar e reabrir), as métricas e o WebSocket.
+Os 140 testes cobrem login e permissões, filas, distribuição automática (pausa, limite, fila andando), transferências, etiquetas e notas, orientações (gatilho, rascunho, prompt), agenda (horários livres, conflito, marcar pelo WhatsApp e pelo painel), copiloto, sugestões e desempenho da IA, as configurações e os três modelos prontos (roteiros do simulador e exemplos de cada nicho), a base de conhecimento (divisão em trechos, busca, envio de .txt e .pdf, reindexação), a memória (aprovar, reaproveitar sem chamar a IA, vencer quando a fonte muda, correções e pendências), o roteamento entre modelos, a prova, a máquina de estados, o horário de atendimento, a IA simulada, o provedor da Groq (com HTTP falso: formato da requisição, validação da resposta, fallback), os fluxos completos pela API (fila, posição, assumir, conflito entre atendentes, devolver, encerrar e reabrir), as métricas e o WebSocket.
 
 ## API principal
 
+Tudo exige `Authorization: Bearer <token>` (de `POST /api/auth/entrar`), menos o simulador. A documentação completa fica em `/docs`.
+
 | Método | Rota | O que faz |
 | --- | --- | --- |
-| `POST` | `/api/simulador/mensagens` | Mensagem do cliente (`{telefone, nome?, texto}` ou `{telefone, opcaoId}`). Devolve as respostas do bot |
-| `GET` | `/api/simulador/conversas/{telefone}` | Conversa do telefone com mensagens e transições |
-| `DELETE` | `/api/simulador/conversas/{telefone}` | Recomeça a demonstração daquele cliente |
-| `GET` | `/api/conversas?estado=FILA` | Lista para o painel (fila primeiro, por ordem de chegada) |
-| `POST` | `/api/conversas/{id}/assumir` | Atendente assume (`409` se outro já assumiu) |
-| `POST` | `/api/conversas/proxima/assumir` | Pega quem espera há mais tempo |
-| `POST` | `/api/conversas/{id}/mensagens` | Resposta do atendente (só quem assumiu) |
-| `POST` | `/api/conversas/{id}/devolver` | Devolve para a IA |
-| `POST` | `/api/conversas/{id}/encerrar` | Encerra o atendimento |
-| `GET/PATCH` | `/api/leads`, `/api/leads/{id}` | Leads e mudança de status |
-| `GET` | `/api/metricas` | Números do painel |
-| `GET/POST/PUT/DELETE` | `/api/faqs` | Perguntas frequentes |
-| `GET/POST/PATCH/DELETE` | `/api/treinamento/documentos` (+ `/arquivo`) | Documentos da base de conhecimento |
-| `POST` | `/api/treinamento/testar` | Pergunta de teste: resposta, origem e trechos encontrados |
-| `POST` | `/api/conversas/{id}/mensagens/{mid}/avaliar` | 👍/👎 numa resposta da IA |
-| `GET/PATCH/DELETE` | `/api/treinamento/memoria` | Respostas aprovadas |
-| `GET/POST` | `/api/treinamento/pendentes` (`/{id}/ensinar`) | Perguntas para ensinar |
-| `POST/GET` | `/api/prova/rodar`, `/api/prova/ultima` | Prova de qualidade dos modelos |
-| `WS` | `/api/ws` | Eventos: `mensagem`, `conversa`, `lead`, `conversa_removida` |
+| `POST` | `/api/auth/entrar`, `/api/auth/sair` | Login e logout; `PUT /api/auth/eu/status` (disponível, pausa, offline) |
+| `GET` | `/api/conversas?caixa=minhas\|fila\|ia\|todas\|encerradas` | Caixa de entrada com filtros `fila_id`, `etiqueta_id`, `atendente_id`, `busca` |
+| `POST` | `/api/conversas/{id}/assumir`, `/api/conversas/proxima/assumir` | Assumir uma conversa ou a próxima das minhas filas |
+| `POST` | `/api/conversas/{id}/transferir` | `{filaId}` ou `{atendenteId}`, com `nota` |
+| `POST` | `/api/conversas/{id}/mensagens`, `/notas` | Responder o paciente ou nota interna |
+| `PUT` | `/api/conversas/{id}/etiquetas` | Etiquetas da conversa |
+| `POST` | `/api/conversas/{id}/encerrar`, `/devolver` | Encerrar com motivo ou devolver para a IA |
+| `POST` | `/api/conversas/{id}/copiloto/resumo`, `/copiloto/sugestao` | Copiloto |
+| `GET/POST/PUT` | `/api/equipe`, `/api/filas`, `/api/etiquetas`, `/api/respostas-rapidas` | Operação (escrita só gestão) |
+| `GET/POST/PUT/DELETE` | `/api/orientacoes` | Orientações da IA |
+| `GET/POST/PATCH` | `/api/agenda`, `/api/agenda/livres` | Agenda (`409` se o horário foi ocupado) |
+| `GET` | `/api/ia/desempenho?dias=7` | Desempenho da IA |
+| `POST` | `/api/treinamento/testar` | Pergunta de teste (`incluirRascunhos`) |
+| `GET/POST` | `/api/treinamento/pendentes` | Sem resposta, com a sugestão da equipe; `/{id}/ensinar` |
+| `GET/POST/PUT/DELETE` | `/api/faqs`, `/api/treinamento/documentos`, `/api/treinamento/memoria` | Base de conhecimento |
+| `POST` | `/api/simulador/mensagens` | Mensagem do paciente (no lugar do webhook do WhatsApp) |
+| `WS` | `/api/ws?token=` | Eventos: `mensagem`, `conversa`, `equipe`, `agenda` |
 
 ## Estrutura
 
@@ -222,20 +251,21 @@ backend/app/
   dominio/        estados da conversa, horário, leads, perfil do negócio e modelos prontos
   ia/             interface, provedor Groq, provedor simulado, fallback
   whatsapp/       interface MensageiroWhatsApp + implementação simulada
-  servicos/       atendimento (regras), conhecimento (busca), memória, prova e métricas
+  servicos/       atendimento (regras e distribuição), operação (equipe e filas), agenda, orientações,
+                  copiloto, desempenho da IA, conhecimento (busca), memória, prova e métricas
   rotas/          endpoints FastAPI e WebSocket
   popular_demo.py gera conversas fictícias
-backend/migracoes/  Alembic: esquema e base de conhecimento inicial
+backend/migracoes/  Alembic: esquema, base inicial, equipe e filas (0006), orientações e agenda (0007)
 frontend/src/
-  pages/          Início, Conversas, Contatos, Base de conhecimento, Configurações, Simulador
+  pages/          Login, Início, Conversas, Agenda, Contatos, Base de conhecimento, Equipe e filas, Configurações
   components/     celular do simulador, avaliação 👍/👎, abas da base de conhecimento
   lib/            cliente da API, tempo real, formatação
 docs/prints/      prints do README (gerados com Playwright: gerar-prints.mjs)
 docs/deploy.md    demo online no Supabase + Vercel
 ```
 
-## Próximos passos (fora desta demonstração)
+## Próximos passos
 
 - `MensageiroCloudApi` + webhook da API oficial do WhatsApp (Meta)
-- Login dos atendentes e permissões
-- Envio do lead para um CRM (RD Station, Pipedrive) por webhook
+- Lembrete de consulta no dia anterior com confirmação pelo WhatsApp
+- Envio do paciente para um CRM ou sistema da clínica por webhook

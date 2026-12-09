@@ -274,5 +274,17 @@ def _servico(perfil, lead: Lead) -> str:
     return perfil.rotulos.get(lead.interesse or "", "Avaliação")[:60]
 
 
+def aplicar(codigo: str) -> None:
+    """Troca o negócio inteiro pelo modelo pronto (usado no workflow da versão online)."""
+    with SessaoLocal() as sessao:
+        negocio.aplicar_modelo(sessao, codigo)
+        sessao.commit()
+
+
 if __name__ == "__main__":
+    import sys
+
+    if len(sys.argv) > 2 and sys.argv[1] == "--modelo" and sys.argv[2]:
+        aplicar(sys.argv[2])
+        print(f"Modelo {sys.argv[2]} aplicado.")
     print(f"{popular()} conversas de exemplo criadas.")

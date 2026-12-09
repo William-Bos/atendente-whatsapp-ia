@@ -5,6 +5,7 @@
 # Configurar em Settings > Secrets and variables > Actions:
 #   secret DATABASE_URL_ONLINE  (connection string do Supabase, modo "Session pooler", com postgresql+psycopg://)
 #   variável DATABASE_SCHEMA    (ex.: atendente)
+#   secret SENHA_INICIAL        (opcional: senha da equipe criada por um modelo; padrão painel123)
 name: Demo online
 
 on:
@@ -14,6 +15,10 @@ on:
         description: Gerar conversas de exemplo
         type: boolean
         default: true
+      modelo:
+        description: "Trocar o negócio por um modelo pronto (apaga tudo): clinica, moveis ou imobiliaria. Vazio = manter"
+        type: string
+        default: ""
   schedule:
     - cron: "0 9 */3 * *"
 
@@ -24,6 +29,7 @@ jobs:
       DATABASE_URL: ${{ secrets.DATABASE_URL_ONLINE }}
       DATABASE_SCHEMA: ${{ vars.DATABASE_SCHEMA || 'atendente' }}
       VERCEL: "1"
+      SENHA_INICIAL: ${{ secrets.SENHA_INICIAL || 'painel123' }}
     steps:
       - name: Banco online configurado?
         id: banco
@@ -43,4 +49,4 @@ jobs:
         run: cd backend && uv run alembic upgrade head
       - name: Conversas de exemplo
         if: steps.banco.outputs.ok == 'true' && (github.event_name == 'schedule' || inputs.exemplos)
-        run: cd backend && uv run python -m app.popular_demo
+        run: cd backend && uv run python -m app.popular_demo --modelo "${{ inputs.modelo }}"

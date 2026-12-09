@@ -48,6 +48,7 @@ O mesmo workflow roda sozinho a cada 3 dias. Ele gera as conversas de exemplo de
 
 ## Observações
 
-- A demo é pública: qualquer visitante pode trocar o modelo de negócio na tela de Configurações. O workflow a cada 3 dias recria só as conversas de exemplo. Para voltar tudo ao modelo de móveis, use **Configurações → Recomeçar com este modelo**.
+- O painel pede login. A equipe é criada pelo modelo do negócio com a senha `SENHA_INICIAL` (padrão `painel123`; para mudar, crie o secret `SENHA_INICIAL` no GitHub e a variável `SENHA_INICIAL` na Vercel do backend).
+- Para trocar o negócio (ex.: deixar a clínica), rode o workflow **Demo online** em *Actions → Run workflow* com `modelo = clinica`. Isso apaga tudo e recria equipe, filas, base de conhecimento e exemplos. O workflow agendado a cada 3 dias recria só as conversas de exemplo, mantendo o negócio.
 - A chave da Groq fica só nas variáveis da Vercel e nunca vai para o frontend.
 - Para outra demo do portfólio, use o mesmo projeto do Supabase com outro `DATABASE_SCHEMA`.

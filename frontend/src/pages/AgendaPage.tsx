@@ -129,7 +129,7 @@ function Linha({ a }: { a: Agendamento }) {
         {pelaIa ? '🤖 Marcada pela IA no WhatsApp' : `👤 Marcada por ${a.criadoPor}`}
       </div>
       <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${s.classe}`}>{s.rotulo}</span>
-      <div className="flex w-[230px] justify-end gap-2 text-xs">
+      <div className="ml-auto flex shrink-0 justify-end gap-2 text-xs">
         {a.status === 'AGENDADO' && passou && (
           <>
             <button onClick={() => mudar.mutate('COMPARECEU')} className="rounded-md border border-emerald-200 px-2 py-1 text-emerald-800 hover:bg-emerald-50">

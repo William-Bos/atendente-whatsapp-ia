@@ -110,7 +110,7 @@ def test_aplicar_com_exemplos_gera_conversas_do_nicho(cliente):
 def test_roteiros_do_simulador_funcionam_em_cada_modelo(cliente, codigo):
     """As frases prontas de cada persona fazem o que o roteiro promete."""
     aplicar(cliente, codigo)
-    resolve, pede_humano, documento = MODELOS[codigo].clientes
+    resolve, pede_humano, documento, *_ = MODELOS[codigo].clientes
 
     zap = Cliente(cliente, resolve.telefone, resolve.nome)
     for frase in resolve.sugestoes:
@@ -203,3 +203,19 @@ def test_configuracao_invalida(cliente, mudanca, erro):
 
 def test_modelo_inexistente(cliente):
     assert cliente.post("/api/negocio/modelos/padaria/aplicar").status_code == 404
+
+
+def test_personas_da_clinica_marcam_avaliacao_e_vao_para_urgencia(cliente):
+    aplicar(cliente, "clinica")
+    *_, marca, urgencia = MODELOS["clinica"].clientes
+    zap = Cliente(cliente, marca.telefone, marca.nome)
+    for frase in marca.sugestoes:
+        resposta = zap.diz(frase)
+    horarios = [o["id"] for o in resposta[-1]["opcoes"] if o["id"].startswith("agenda_")]
+    assert horarios
+    zap.toca(horarios[0])
+    assert "ficou marcada" in zap.conversa()["mensagens"][-1]["texto"]
+
+    zap = Cliente(cliente, urgencia.telefone, urgencia.nome)
+    zap.diz(urgencia.sugestoes[0])
+    assert (zap.conversa()["fila"]["nome"], zap.conversa()["motivoFila"]) == ("Urgência", "ENCAMINHADA_PELA_IA")
