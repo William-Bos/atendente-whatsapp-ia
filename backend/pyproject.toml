@@ -34,6 +34,3 @@ target-version = "py312"
 select = ["E", "F", "I", "B", "UP", "SIM"]
 ignore = ["SIM905"]  # listas de palavras ficam mais legíveis como texto + split()
 
-[tool.vercel]
-# Deploy do backend na Vercel (projeto com Root Directory = backend)
-entrypoint = "app.main:app"

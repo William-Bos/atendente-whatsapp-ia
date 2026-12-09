@@ -6,7 +6,7 @@ A IA segue o modelo dos produtos grandes de atendimento (Intercom Fin, Zendesk A
 
 A clínica (*Sorriso Pleno Odontologia*), a equipe e os pacientes são fictícios. O WhatsApp é simulado nesta versão: as mensagens não saem pelo WhatsApp real.
 
-**Online:** https://atendente-whatsapp-ia-front.vercel.app · entre com `fernanda@sorrisopleno.com.br` (recepção) ou `helena@sorrisopleno.com.br` (gestora), senha `painel123`. Use *Testar no celular* para ser o paciente.
+**Para rodar:** `docker compose up --build` e abra http://localhost:8080 (detalhes em [Como rodar](#como-rodar)). Entre com `fernanda@sorrisopleno.com.br` (recepção) ou `helena@sorrisopleno.com.br` (gestora), senha `painel123`. Use *Testar no celular* para ser o paciente.
 
 ![Início da recepcionista: filas agora, equipe e suas conversas](docs/prints/01-inicio.png)
 
@@ -157,38 +157,44 @@ O JSON do modelo é validado antes de usar: intenção desconhecida ou resposta 
 - **Backend:** Python 3.13, FastAPI, SQLAlchemy 2, Alembic, Pydantic, httpx, pytest, ruff, uv
 - **Frontend:** React 18, TypeScript, Vite, TanStack Query, React Router, Tailwind CSS
 - **Banco:** PostgreSQL 16
-- **Tempo real:** WebSocket (`/api/ws`) com reconexão automática. Em hospedagem serverless (Vercel), o painel consulta a cada 2 s
+- **Tempo real:** WebSocket (`/api/ws`) com reconexão automática. Se o WebSocket não conectar, o painel consulta a cada 2 s
 - **IA:** modelos open source na Groq (Llama 3.1 8B e 3.3 70B no roteamento; GPT-OSS 20B e 120B também na prova, tudo configurável) ou IA simulada
 - **Busca:** full-text do PostgreSQL em português (`tsvector` + GIN) e similaridade por trigramas (`pg_trgm`) para a memória
-- **Infra:** Docker Compose, GitHub Actions (lint, testes com Postgres e build do frontend) e deploy grátis em Supabase + Vercel ([passo a passo](docs/deploy.md))
+- **Infra:** Docker Compose, GitHub Actions (lint, testes com Postgres e build do frontend)
 
 ## Como rodar
 
 ### Com Docker (mais simples)
+
+Precisa só do [Docker Desktop](https://www.docker.com/products/docker-desktop/).
 
 ```bash
 cp .env.example .env          # opcional: coloque sua GROQ_API_KEY para usar a IA real
 docker compose up --build
 ```
 
-Abra http://localhost:8080. A API fica em http://localhost:8000 e a documentação interativa em http://localhost:8000/docs.
+Abra **http://localhost:8080** e entre com `helena@sorrisopleno.com.br` (gestora) ou `fernanda@sorrisopleno.com.br`, `lucas@...`, `priscila@...` (equipe), senha `painel123`.
 
-Para o painel não começar vazio, aplique o modelo da clínica e gere uma semana de conversas fictícias:
+Na primeira vez o backend aplica as migrações e prepara a clínica sozinho: equipe, filas, base de conhecimento, agenda e uma semana de conversas de exemplo. Os dados ficam no volume do Docker; nas próximas vezes ele não mexe em nada. A API fica em http://localhost:8000 e a documentação em http://localhost:8000/docs.
+
+Comandos úteis:
 
 ```bash
-docker compose exec backend python -m app.popular_demo --modelo clinica
+docker compose exec backend python -m app.popular_demo                    # recria as conversas de exemplo com a data de hoje
+docker compose exec backend python -m app.popular_demo --modelo clinica   # volta tudo ao início (apaga o que você mudou)
+docker compose down -v                                                    # apaga o banco
 ```
 
 ### Sem Docker (desenvolvimento)
 
-Precisa de Python 3.12+, [uv](https://docs.astral.sh/uv/), Node 22 e um PostgreSQL rodando (o do `docker compose up postgres` serve).
+Precisa de Python 3.12+, [uv](https://docs.astral.sh/uv/), Node 22 e um PostgreSQL 16 rodando com usuário, senha e banco `atendente` (ou suba só ele com `docker compose up postgres`).
 
 ```bash
 # backend
 cd backend
 uv sync
 uv run alembic upgrade head
-uv run python -m app.popular_demo --modelo clinica   # opcional: equipe, filas e exemplos
+uv run python -m app.iniciar          # primeira vez: clínica, equipe, filas e exemplos
 uv run uvicorn app.main:app --reload  # http://localhost:8000
 
 # frontend (outro terminal)
@@ -196,10 +202,6 @@ cd frontend
 npm install
 npm run dev                           # http://localhost:5173
 ```
-
-### Online (Supabase + Vercel)
-
-O [passo a passo](docs/deploy.md) coloca a demo no ar de graça: banco no Supabase, num schema próprio (`DATABASE_SCHEMA`) para várias demos dividirem um projeto, e backend e frontend na Vercel.
 
 ### Usando a IA da Groq
 
@@ -254,14 +256,14 @@ backend/app/
   servicos/       atendimento (regras e distribuição), operação (equipe e filas), agenda, orientações,
                   copiloto, desempenho da IA, conhecimento (busca), memória, prova e métricas
   rotas/          endpoints FastAPI e WebSocket
-  popular_demo.py gera conversas fictícias
+  popular_demo.py gera conversas fictícias (--modelo troca o negócio)
+  iniciar.py      primeira vez: prepara a clínica
 backend/migracoes/  Alembic: esquema, base inicial, equipe e filas (0006), orientações e agenda (0007)
 frontend/src/
   pages/          Login, Início, Conversas, Agenda, Contatos, Base de conhecimento, Equipe e filas, Configurações
   components/     celular do simulador, avaliação 👍/👎, abas da base de conhecimento
   lib/            cliente da API, tempo real, formatação
 docs/prints/      prints do README (gerados com Playwright: gerar-prints.mjs)
-docs/deploy.md    demo online no Supabase + Vercel
 ```
 
 ## Próximos passos

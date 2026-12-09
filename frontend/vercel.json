@@ -1,7 +1,0 @@
-{
-  "$schema": "https://openapi.vercel.sh/vercel.json",
-  "rewrites": [
-    { "source": "/api/:caminho*", "destination": "https://atendente-whatsapp-ia.vercel.app/api/:caminho*" },
-    { "source": "/(.*)", "destination": "/index.html" }
-  ]
-}

@@ -11,8 +11,6 @@ class Configuracoes(BaseSettings):
     database_url: str = "postgresql+psycopg://atendente:atendente@localhost:5432/atendente"
     # Schema próprio no banco: várias demos dividem um único Postgres (ex.: um projeto do Supabase)
     database_schema: str | None = None
-    # A Vercel define VERCEL=1: sem pool de conexões, porque cada função pode ser encerrada a qualquer momento
-    vercel: bool = False
 
     # Provedor de IA: "groq" usa a API da Groq (modelos open source como o Llama);
     # "simulado" usa regras locais e funciona sem chave nenhuma.

@@ -10,11 +10,11 @@ const Contexto = createContext<Status>('conectando')
  * de estado, lead atualizado), manda o TanStack Query buscar de novo só o que mudou.
  * Se a conexão cair, tenta de novo com espera crescente (1s, 2s, 4s... até 15s).
  *
- * Onde não existe WebSocket (hospedagem serverless, como a Vercel), depois de
+ * Se o WebSocket não conectar (ex.: um proxy que não o repassa), depois de
  * 3 tentativas sem nunca conectar o painel passa a consultar a cada 2 segundos.
- * Na Vercel (ou com `VITE_TEMPO_REAL=consulta`) já começa consultando, sem tentar o WebSocket.
+ * Com `VITE_TEMPO_REAL=consulta` já começa consultando, sem tentar o WebSocket.
  */
-const SO_CONSULTA = import.meta.env.VITE_TEMPO_REAL === 'consulta' || location.hostname.endsWith('.vercel.app')
+const SO_CONSULTA = import.meta.env.VITE_TEMPO_REAL === 'consulta'
 const INTERVALO_CONSULTA = 2000
 export function ProvedorTempoReal({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient()

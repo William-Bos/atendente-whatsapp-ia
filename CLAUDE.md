@@ -40,8 +40,8 @@ IDs de opção: `int_{interesse}`, `humano`, `menu`, `sair_fila`, `agendar`, `ag
 ## Testes
 Usam Postgres (`atendente_teste`), relógio falso (`RelogioFalso`) e IA simulada. Teste que troca o negócio é desfeito no `conftest` (volta ao modelo de móveis, logado como rodrigo@auroramoveis.com.br); testes da clínica usam a fixture `clinica` (helena@sorrisopleno.com.br). O provedor Groq é testado com `httpx.MockTransport`.
 
-## Deploy
-Supabase + Vercel (`docs/deploy.md`): `DATABASE_SCHEMA` separa as demos num só Postgres; `VERCEL=1` desliga o pool; em `*.vercel.app` o painel consulta a cada 2 s em vez de WebSocket. Workflow `demo-online.yml` migra e regenera os exemplos a cada 3 dias; a entrada `modelo` troca o negócio (`python -m app.popular_demo --modelo clinica`).
+## Rodar
+Só local (William não usa mais a Vercel). `docker compose up --build`: o backend roda `alembic upgrade head`, `python -m app.iniciar` (clínica + exemplos se o banco não tem conversas) e a API; frontend em :8080 com nginx repassando /api e /api/ws. `python -m app.popular_demo [--modelo clinica]` recria os exemplos.
 
 ## Fora do escopo
 Webhook real do WhatsApp, integração com CRM.
