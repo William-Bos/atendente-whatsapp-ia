@@ -88,7 +88,7 @@ def upgrade() -> None:
     conexao = op.get_bind()
     codigo = conexao.scalar(sa.text("SELECT modelo FROM negocio WHERE id = 1")) or MODELO_PADRAO
     with Session(bind=conexao) as sessao:
-        semear_operacao(sessao, MODELOS.get(codigo, MODELOS[MODELO_PADRAO]))
+        semear_operacao(sessao, MODELOS.get(codigo, MODELOS[MODELO_PADRAO]), com_orientacoes=False)
         sessao.flush()
 
     conexao.execute(sa.text("""

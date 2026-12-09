@@ -64,6 +64,7 @@ def validar(dados: dict) -> dict:
     if len(interesses) > 9:  # lista do WhatsApp: até 10 linhas, uma fica para "Falar com atendente"
         raise ConfiguracaoInvalida("O WhatsApp mostra no máximo 9 opções além de “Falar com atendente”.")
     limpo["interesses"] = interesses
+    limpo["agendamento_online"] = bool(dados.get("agendamento_online"))
 
     expediente = dados.get("expediente") or {}
     try:
@@ -106,7 +107,7 @@ def aplicar_modelo(sessao: Session, codigo: str) -> PerfilNegocio:
     sessao.execute(text(
         "TRUNCATE evento_conversa, mensagem, conversa_etiqueta, conversa, lead, pergunta_pendente, memoria_resposta,"
         " rodada_prova, trecho, documento, faq, sessao_login, atendente_fila, atendente, fila, etiqueta,"
-        " resposta_rapida RESTART IDENTITY CASCADE"
+        " resposta_rapida, orientacao, agendamento RESTART IDENTITY CASCADE"
     ))
     sessao.expunge_all()  # objetos carregados antes do TRUNCATE não existem mais
     semear_operacao(sessao, modelo)

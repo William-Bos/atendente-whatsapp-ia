@@ -262,6 +262,7 @@ class DocumentoDetalhe(DocumentoResumo):
 
 class TesteIn(Esquema):
     pergunta: str = Field(min_length=2, max_length=500)
+    incluir_rascunhos: bool = False  # testar orientações ainda não publicadas
 
 
 class TrechoEncontradoOut(Esquema):
@@ -283,6 +284,9 @@ class TesteOut(Esquema):
     memoria_id: int | None = None
     similaridade_memoria: float | None = None
     rota: str | None = None
+    orientacao: str | None = None  # orientação que encaminhou para uma fila
+    fila: str | None = None
+    orientacoes_seguidas: list[str] = []  # instruções que foram no prompt
     trechos: list[TrechoEncontradoOut]
 
 
@@ -352,6 +356,7 @@ class NegocioIn(Esquema):
     pergunta_menu: str = Field(max_length=100)
     resposta_interesse: str = Field(max_length=400)
     expediente: dict[str, list[str]]  # {"0": ["09:00", "18:00"]}, 0 = segunda
+    agendamento_online: bool = False
     interesses: list[InteresseNegocio]
 
 
@@ -369,3 +374,43 @@ class ModeloNegocioOut(Esquema):
     nome: str
     emoji: str
     atual: bool
+
+
+class OrientacaoIn(Esquema):
+    titulo: str = Field(min_length=3, max_length=100)
+    instrucao: str = Field(min_length=5, max_length=1000)
+    gatilhos: list[str] = Field(default_factory=list, max_length=40)
+    fila_id: int | None = None
+    ativa: bool = False
+
+
+class OrientacaoOut(Esquema):
+    id: int
+    titulo: str
+    instrucao: str
+    gatilhos: list[str]
+    fila: FilaResumo | None
+    ativa: bool
+    usos: int
+    atualizado_em: datetime
+
+
+class AgendamentoOut(Esquema):
+    id: int
+    inicio: datetime
+    servico: str
+    status: str
+    criado_por: str
+    criado_em: datetime
+    conversa_id: int | None
+    lead: LeadOut
+
+
+class AgendarIn(Esquema):
+    conversa_id: int
+    inicio: datetime
+    servico: str | None = Field(default=None, max_length=60)
+
+
+class StatusAgendamentoIn(Esquema):
+    status: Literal["AGENDADO", "CANCELADO", "COMPARECEU", "FALTOU"]

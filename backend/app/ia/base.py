@@ -15,6 +15,7 @@ class Intencao(StrEnum):
     HUMANO = "humano"  # o cliente quer falar com uma pessoa
     NAO_SEI = "nao_sei"  # a pergunta não está na base de conhecimento
     DESPEDIDA = "despedida"
+    AGENDAR = "agendar"  # o cliente quer marcar horário (só com a agenda online ligada)
 
 
 @dataclass(frozen=True)
@@ -57,6 +58,8 @@ class ContextoIA:
     tom_de_voz: str = ""
     sinonimos: dict[str, tuple[str, ...]] = field(default_factory=dict)  # palavras de cada interesse
     resposta_interesse: str = "Anotei seu interesse em *{interesse}*! Em que mais posso ajudar?"
+    agendamento_online: bool = False
+    orientacoes: list[str] = field(default_factory=list)  # regras da equipe que a IA segue sempre
 
 
 @dataclass(frozen=True)

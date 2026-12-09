@@ -9,7 +9,7 @@ from fastapi.responses import JSONResponse
 from app.config import obter_configuracoes
 from app.dependencias import obter_usuario
 from app.dominio.estados import TransicaoInvalida
-from app.rotas import auth, conversas, equipe, faqs, leads, negocio, prova, simulador, sistema, treinamento
+from app.rotas import auth, conversas, equipe, faqs, ia, leads, negocio, prova, simulador, sistema, treinamento
 from app.servicos.atendimento import ConversaNaoEncontrada, OperacaoNaoPermitida
 from app.servicos.operacao import DadosInvalidos
 from app.tempo_real import central
@@ -40,7 +40,7 @@ app.add_middleware(
 # Simulador (faz o papel do WhatsApp do cliente), login e /api/config ficam abertos; o resto exige login
 for modulo in (simulador, auth, sistema):
     app.include_router(modulo.rotas)
-for modulo in (conversas, equipe, leads, faqs, treinamento, prova, negocio):
+for modulo in (conversas, equipe, ia, leads, faqs, treinamento, prova, negocio):
     app.include_router(modulo.rotas, dependencies=[Depends(obter_usuario)])
 
 

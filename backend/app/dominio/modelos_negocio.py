@@ -56,7 +56,8 @@ class ModeloNegocio:
     equipe: tuple[MembroEquipe, ...]
     etiquetas: tuple[tuple[str, str], ...]  # (nome, cor)
     respostas_rapidas: tuple[tuple[str, str, str], ...]  # (atalho, título, texto)
-    orientacoes: tuple[tuple[str, str], ...] = ()  # (título, regra) para a IA
+    # Orientações para a IA: (título, instrução, palavras que disparam, fila para onde encaminhar ou None)
+    orientacoes: tuple[tuple[str, str, tuple[str, ...], str | None], ...] = ()
     observacao_convertido: str = "Negócio fechado."
     extras: dict = field(default_factory=dict)
 
@@ -382,6 +383,7 @@ MODELOS: dict[str, ModeloNegocio] = {
                                   "ou já chamo a recepção para marcar um horário.",
             "expediente": {"0": ["08:00", "19:00"], "1": ["08:00", "19:00"], "2": ["08:00", "19:00"],
                            "3": ["08:00", "19:00"], "4": ["08:00", "19:00"], "5": ["08:00", "12:00"]},
+            "agendamento_online": True,
             "interesses": [
                 {"codigo": "avaliacao", "rotulo": "Avaliação / check-up",
                  "palavras": ["avaliacao", "check up", "checkup", "consulta", "revisao"]},
@@ -458,12 +460,21 @@ MODELOS: dict[str, ModeloNegocio] = {
              "não pare, me chame aqui."),
         ),
         orientacoes=(
-            ("Nunca dar diagnóstico", "Não diga o que o paciente tem nem indique remédio. Oriente a marcar uma "
-             "avaliação com o dentista."),
-            ("Dor forte vai para a Urgência", "Se o paciente falar de dor forte, dente quebrado, inchaço ou "
-             "sangramento, encaminhe para a fila Urgência."),
-            ("Preço de tratamento só com avaliação", "Implante, aparelho e lentes só têm valor depois da avaliação. "
-             "Pode dizer que a avaliação é gratuita, sem passar preço fechado."),
+            ("Dor forte vai direto para a Urgência",
+             "Se o paciente falar de dor forte, dente quebrado, inchaço ou sangramento, não tente resolver: "
+             "encaminhe para a fila Urgência.",
+             ("dor forte", "muita dor", "dente quebrou", "quebrei o dente", "dente quebrado", "inchado", "inchaco",
+              "sangrando", "sangramento"), "Urgência"),
+            ("Nunca dar diagnóstico nem indicar remédio",
+             "Não diga o que o paciente tem e não indique remédio ou dose. Oriente a marcar uma avaliação com o "
+             "dentista.", (), None),
+            ("Preço de tratamento só depois da avaliação",
+             "Implante, aparelho e lentes só têm valor fechado depois da avaliação. Diga que a avaliação é gratuita "
+             "e ofereça os horários livres.", (), None),
+            ("Pedido de parcelamento ou desconto vai para Orçamentos",
+             "Se o paciente quiser negociar desconto ou parcelamento de um tratamento, encaminhe para Orçamentos.",
+             ("desconto", "negociar", "parcelar o tratamento", "parcelar o implante", "parcelar o aparelho"),
+             "Orçamentos"),
         ),
     ),
     "imobiliaria": ModeloNegocio(

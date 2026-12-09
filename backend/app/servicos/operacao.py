@@ -7,7 +7,7 @@ from app.config import obter_configuracoes
 from app.dominio.estados import EstadoConversa as E
 from app.dominio.modelos_negocio import ModeloNegocio
 from app.ia.texto import normalizar
-from app.models import Atendente, Conversa, Etiqueta, Fila, RespostaRapida
+from app.models import Atendente, Conversa, Etiqueta, Fila, Orientacao, RespostaRapida
 from app.servicos import seguranca
 
 PAPEIS = ("GESTOR", "ATENDENTE")
@@ -21,7 +21,7 @@ class DadosInvalidos(ValueError):
     pass
 
 
-def semear_operacao(sessao: Session, modelo: ModeloNegocio) -> None:
+def semear_operacao(sessao: Session, modelo: ModeloNegocio, com_orientacoes: bool = True) -> None:
     """Cria filas, equipe, etiquetas e respostas rápidas do modelo pronto."""
     filas: dict[str, Fila] = {}
     for ordem, f in enumerate(modelo.filas):
@@ -37,6 +37,17 @@ def semear_operacao(sessao: Session, modelo: ModeloNegocio) -> None:
         sessao.add(Etiqueta(nome=nome, cor=cor))
     for atalho, titulo, texto in modelo.respostas_rapidas:
         sessao.add(RespostaRapida(atalho=atalho, titulo=titulo, texto=texto))
+    sessao.flush()
+    if com_orientacoes:
+        semear_orientacoes(sessao, modelo)
+
+
+def semear_orientacoes(sessao: Session, modelo: ModeloNegocio) -> None:
+    """Orientações prontas do modelo, já publicadas."""
+    filas = {f.nome: f for f in sessao.scalars(select(Fila)).all()}
+    for titulo, instrucao, gatilhos, fila in modelo.orientacoes:
+        sessao.add(Orientacao(titulo=titulo, instrucao=instrucao, gatilhos=list(gatilhos),
+                              fila_id=filas[fila].id if fila in filas else None, ativa=True, usos=0))
     sessao.flush()
 
 

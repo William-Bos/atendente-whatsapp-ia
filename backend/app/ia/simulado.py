@@ -19,6 +19,11 @@ NOME = re.compile(
     r"\b(?:meu nome [eé]|me chamo|aqui [eé] o|aqui [eé] a|sou o|sou a)\s+([a-zà-ÿ]+(?: [a-zà-ÿ]+)?)", re.IGNORECASE
 )
 
+PEDIDO_AGENDA = re.compile(
+    r"\b(marcar|agendar|agendamento|horarios? (livres?|disponiveis|disponivel|vagos?)|tem horario|tem vaga"
+    r"|quero uma consulta|marcar consulta)\b"
+)
+
 PALAVRAS_IGNORADAS = {"de", "da", "do", "a", "o", "e", "que", "para", "pra", "voces", "vcs", "um", "uma", "tem"}
 
 
@@ -33,6 +38,9 @@ class ProvedorSimulado:
         if PEDIDO_HUMANO.search(texto):
             return RespostaIA(Intencao.HUMANO, "Claro! Vou te passar para alguém do nosso time.",
                               interesse=interesse, nome=nome)
+
+        if contexto.agendamento_online and PEDIDO_AGENDA.search(texto):
+            return RespostaIA(Intencao.AGENDAR, "", interesse=interesse, nome=nome)
 
         comeca_com_saudacao = any(texto == s or texto.startswith(s + " ") for s in SAUDACOES)
         if comeca_com_saudacao and len(texto.split()) <= 3:

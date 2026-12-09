@@ -114,6 +114,29 @@ class RespostaRapida(Base):
     texto: Mapped[str] = mapped_column(Text)
 
 
+class Orientacao(Base):
+    """Regra da equipe para a IA (como o "guidance" do Intercom Fin).
+
+    A instrução vai no prompt da IA. Se tiver palavras de gatilho e uma fila, a conversa
+    que bate com o gatilho vai direto para essa fila, antes de a IA responder.
+    Orientação nova nasce como rascunho (inativa) para ser testada antes de publicar.
+    """
+
+    __tablename__ = "orientacao"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    titulo: Mapped[str] = mapped_column(String(100))
+    instrucao: Mapped[str] = mapped_column(Text)
+    gatilhos: Mapped[list[str]] = mapped_column(JSON, default=list)
+    fila_id: Mapped[int | None] = mapped_column(ForeignKey("fila.id", ondelete="SET NULL"))
+    ativa: Mapped[bool] = mapped_column(Boolean, default=False)
+    usos: Mapped[int] = mapped_column(Integer, default=0)
+    atualizado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(),
+                                                    onupdate=func.now())
+
+    fila: Mapped[Fila | None] = relationship(lazy="joined")
+
+
 class Conversa(Base):
     __tablename__ = "conversa"
 
@@ -259,3 +282,20 @@ class Negocio(Base):
     atualizado_em: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )
+
+
+class Agendamento(Base):
+    """Consulta marcada pela IA (no WhatsApp) ou pela equipe (no painel)."""
+
+    __tablename__ = "agendamento"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    lead_id: Mapped[int] = mapped_column(ForeignKey("lead.id", ondelete="CASCADE"), index=True)
+    conversa_id: Mapped[int | None] = mapped_column(ForeignKey("conversa.id", ondelete="SET NULL"))
+    inicio: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    servico: Mapped[str] = mapped_column(String(60))
+    status: Mapped[str] = mapped_column(String(20), default="AGENDADO")  # AGENDADO|CANCELADO|COMPARECEU|FALTOU
+    criado_por: Mapped[str] = mapped_column(String(60))
+    criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+    lead: Mapped[Lead] = relationship(lazy="joined")

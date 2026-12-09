@@ -49,7 +49,7 @@ def limpar_dados():
     yield
     with engine.begin() as conexao:
         conexao.execute(text(
-            "TRUNCATE evento_conversa, mensagem, conversa_etiqueta, conversa, lead, pergunta_pendente,"
+            "TRUNCATE evento_conversa, mensagem, conversa_etiqueta, agendamento, conversa, lead, pergunta_pendente,"
             " memoria_resposta, rodada_prova RESTART IDENTITY CASCADE"
         ))
         # mantém só o manual criado pela migração
@@ -60,8 +60,8 @@ def limpar_dados():
         if linha.modelo != "moveis" or linha.dados != MODELOS["moveis"].perfil:
             negocio.aplicar_modelo(sessao, "moveis")
         else:  # equipe, filas e etiquetas voltam ao que o modelo cria
-            sessao.execute(text("TRUNCATE sessao_login, atendente_fila, atendente, fila, etiqueta, resposta_rapida"
-                                " RESTART IDENTITY CASCADE"))
+            sessao.execute(text("TRUNCATE sessao_login, atendente_fila, atendente, fila, etiqueta, resposta_rapida,"
+                                " orientacao RESTART IDENTITY CASCADE"))
             sessao.expunge_all()
             operacao.semear_operacao(sessao, MODELOS["moveis"])
         sessao.commit()

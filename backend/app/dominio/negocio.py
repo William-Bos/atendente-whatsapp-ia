@@ -30,6 +30,7 @@ class PerfilNegocio:
     resposta_interesse: str
     expediente: Expediente
     interesses: tuple[Interesse, ...]
+    agendamento_online: bool = False  # a IA oferece horários livres e marca a consulta sozinha
 
     @property
     def rotulos(self) -> dict[str, str]:
@@ -53,6 +54,7 @@ def dados_para_ia(perfil: PerfilNegocio) -> dict:
         "segmento": perfil.segmento,
         "tom_de_voz": perfil.tom_de_voz,
         "resposta_interesse": perfil.resposta_interesse,
+        "agendamento_online": perfil.agendamento_online,
     }
 
 
@@ -80,4 +82,5 @@ def perfil_de_dados(dados: dict) -> PerfilNegocio:
         interesses=tuple(
             Interesse(i["codigo"], i["rotulo"], tuple(i.get("palavras") or ())) for i in dados["interesses"]
         ),
+        agendamento_online=bool(dados.get("agendamento_online")),
     )
