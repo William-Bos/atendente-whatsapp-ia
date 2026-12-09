@@ -60,6 +60,8 @@ export function ProvedorTempoReal({ children }: { children: ReactNode }) {
           queryClient.invalidateQueries({ queryKey: ['simulador', evento.conversa.telefone] })
           queryClient.invalidateQueries({ queryKey: ['leads'] })
           queryClient.invalidateQueries({ queryKey: ['metricas'] })
+        } else if (evento.tipo === 'agenda') {
+          queryClient.invalidateQueries({ queryKey: ['agenda'] })
         } else if (evento.tipo === 'equipe') {
           for (const chave of ['equipe', 'filas', 'eu', 'contagem']) queryClient.invalidateQueries({ queryKey: [chave] })
         } else {

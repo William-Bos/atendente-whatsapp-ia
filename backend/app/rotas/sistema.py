@@ -32,6 +32,7 @@ def config(cfg: ConfigDep, sessao: SessaoDep):
         "interesses": perfil.rotulos,
         "statusLead": [s.value for s in StatusLead],
         "horarioAtendimento": perfil.descricao_horario,
+        "agendamentoOnline": perfil.agendamento_online,
         # Personas do simulador e perguntas prontas da aba Testar, do modelo de origem
         "clientesExemplo": [
             {"nome": c.nome, "telefone": c.telefone, "roteiro": c.roteiro, "sugestoes": list(c.sugestoes)}

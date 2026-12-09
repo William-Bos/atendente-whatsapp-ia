@@ -12,6 +12,7 @@ import { IconeBusca, IconeTransferir } from '../components/Icones'
 import { Compositor } from '../components/atendimento/Compositor'
 import { ModalEncerrar } from '../components/atendimento/ModalEncerrar'
 import { ModalTransferir } from '../components/atendimento/ModalTransferir'
+import { CartaoConsultas } from '../components/atendimento/CartaoConsultas'
 import { SeletorEtiquetas } from '../components/atendimento/SeletorEtiquetas'
 import { dataHora, duracao, hora, iniciais, ROTULO_MOTIVO, ROTULO_STATUS, telefone } from '../lib/formatar'
 
@@ -29,7 +30,7 @@ export function AtendimentoPage() {
   return (
     // Consulta de contêiner: com o celular de teste aberto ao lado, a ficha do contato some e a conversa não espreme
     <div className="@container">
-      <div className="grid h-[calc(100vh-3rem)] min-h-[600px] gap-4 @2xl:grid-cols-[300px_1fr] @6xl:grid-cols-[340px_1fr_290px]">
+      <div className="grid h-[calc(100vh-3rem)] min-h-[600px] gap-4 @2xl:grid-cols-[300px_1fr] @5xl:grid-cols-[300px_1fr_280px] @7xl:grid-cols-[340px_1fr_300px]">
         <ListaConversas selecionada={selecionada} />
         {selecionada ? (
           <Chat key={selecionada} id={selecionada} />
@@ -41,7 +42,7 @@ export function AtendimentoPage() {
             </div>
           </div>
         )}
-        <div className="hidden min-h-0 @6xl:block">{selecionada && <PainelContato id={selecionada} />}</div>
+        <div className="hidden min-h-0 @5xl:block">{selecionada && <PainelContato id={selecionada} />}</div>
       </div>
     </div>
   )
@@ -299,9 +300,9 @@ function Chat({ id }: { id: number }) {
     <div className="flex min-h-0 flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
       <div className="space-y-2 border-b border-slate-100 px-4 py-2.5">
         <div className="flex flex-wrap items-center gap-2">
-          <div className="min-w-0 flex-1">
+          <div className="min-w-[150px] flex-1">
             <div className="truncate font-semibold">{c.lead.nome ?? 'Paciente sem nome'}</div>
-            <div className="flex items-center gap-1.5 text-xs text-slate-500">
+            <div className="flex items-center gap-1.5 text-xs whitespace-nowrap text-slate-500">
               {telefone(c.telefone)}
               {c.fila && <ChipFila fila={c.fila} pequeno />}
             </div>
@@ -547,6 +548,7 @@ function PainelContato({ id }: { id: number }) {
           {salvar.isError && <p className="text-xs text-red-600">{salvar.error.message}</p>}
         </div>
       </Cartao>
+      {config.data.agendamentoOnline && <CartaoConsultas conversaId={id} leadId={lead.id} />}
       <Cartao titulo="Caminho da conversa">
         <ol className="relative space-y-3 p-4 text-xs text-slate-600">
           {eventos.length === 0 && <li>Só a assistente virtual atendeu até agora.</li>}

@@ -7,6 +7,7 @@ import { AbaPerguntas } from '../components/conhecimento/AbaPerguntas'
 import { AbaDocumentos } from '../components/conhecimento/AbaDocumentos'
 import { AbaMemoria } from '../components/conhecimento/AbaMemoria'
 import { AbaPendencias } from '../components/conhecimento/AbaPendencias'
+import { AbaOrientacoes } from '../components/conhecimento/AbaOrientacoes'
 import { AbaProva } from '../components/conhecimento/AbaProva'
 
 const ABAS = [
@@ -14,6 +15,7 @@ const ABAS = [
   { id: 'pendencias', rotulo: 'Sem resposta', Componente: AbaPendencias },
   { id: 'perguntas', rotulo: 'Perguntas frequentes', Componente: AbaPerguntas },
   { id: 'documentos', rotulo: 'Documentos', Componente: AbaDocumentos },
+  { id: 'orientacoes', rotulo: 'Orientações', Componente: AbaOrientacoes },
   { id: 'memoria', rotulo: 'Respostas aprovadas', Componente: AbaMemoria },
   { id: 'prova', rotulo: 'Avançado: comparar modelos', Componente: AbaProva },
 ]
@@ -42,7 +44,7 @@ export function ConhecimentoPage() {
       </div>
 
       <p className="-mt-2 text-sm text-slate-500">
-        Tudo o que a IA sabe sobre o seu negócio: perguntas frequentes e documentos. O que você ensina aqui vale na hora, sem programador.
+        Tudo o que a IA sabe e como ela deve agir: perguntas frequentes, documentos e orientações da equipe. O que você ensina aqui vale na hora, sem programador.
       </p>
 
       {infoAberta && <Explicacao onFechar={() => setInfoAberta(false)} />}
@@ -73,6 +75,7 @@ function Explicacao({ onFechar }: { onFechar: () => void }) {
   const passos = [
     ['🔎', 'Busca', 'A cada pergunta, o sistema procura nas perguntas frequentes e nos documentos os trechos que falam do assunto (busca em português no PostgreSQL, que entende “parcelar” e “parcelamento” como a mesma coisa).'],
     ['🤖', 'Resposta', 'Só esses trechos vão para a IA, que responde com base neles e diz a fonte. Se nada falar do assunto, ela não inventa: pede para reformular e depois chama alguém do time.'],
+    ['🧭', 'Orientações', 'Regras de conduta da equipe (ex.: nunca dar diagnóstico) vão junto em toda resposta. Com palavras-gatilho, mandam a conversa direto para a fila certa. Nascem como rascunho e só valem depois de publicadas.'],
     ['👍', 'Avaliação', 'No painel de atendimento ou em “Testar a IA”, marque se a resposta está certa. Errada? Escreva a certa, ou ela vai para “Sem resposta”.'],
     ['🧠', 'Memória', 'Respostas aprovadas são reaproveitadas para perguntas parecidas, sem chamar a IA: resposta na hora e zero token. Se a fonte mudar, a memória vence.'],
     ['🏆', 'Comparar modelos', 'Avançado: as respostas aprovadas viram gabarito para comparar os modelos da Groq e ver qual acerta mais, mais rápido e gastando menos.'],
@@ -89,7 +92,7 @@ function Explicacao({ onFechar }: { onFechar: () => void }) {
           ✕
         </button>
       </div>
-      <ol className="grid gap-3 md:grid-cols-5">
+      <ol className="grid gap-3 md:grid-cols-3 xl:grid-cols-6">
         {passos.map(([icone, titulo, texto], i) => (
           <li key={titulo} className="rounded-lg bg-white p-3 shadow-sm">
             <div className="mb-1 font-semibold">

@@ -9,6 +9,7 @@ const ORIGEM: Record<string, string> = {
   memoria: '🧠 Memória: resposta aprovada antes, sem chamar a IA (0 token)',
   groq: '⚡ IA · Groq',
   simulado: '🤖 IA simulada (sem chave da Groq)',
+  orientacao: '🧭 Orientação da equipe',
 }
 
 export function AbaTestar() {
@@ -17,9 +18,10 @@ export function AbaTestar() {
   const [pergunta, setPergunta] = useState('')
   const [resultado, setResultado] = useState<{ pergunta: string; dados: ResultadoTeste } | null>(null)
   const [avaliado, setAvaliado] = useState<'CERTA' | 'ERRADA' | null>(null)
+  const [rascunhos, setRascunhos] = useState(false)
 
   const testar = useMutation({
-    mutationFn: api.testar,
+    mutationFn: (p: string) => api.testarComRascunhos(p, rascunhos),
     onSuccess: (dados, p) => {
       setResultado({ pergunta: p, dados })
       setAvaliado(null)
@@ -88,6 +90,10 @@ export function AbaTestar() {
             </button>
           ))}
         </div>
+        <label className="flex items-center gap-2 text-xs text-slate-600">
+          <input type="checkbox" checked={rascunhos} onChange={(e) => setRascunhos(e.target.checked)} />
+          Incluir orientações em rascunho (teste antes de publicar; pacientes não são afetados)
+        </label>
         {testar.isError && <p className="text-sm text-red-600">{testar.error.message}</p>}
 
         {r && (
@@ -98,10 +104,20 @@ export function AbaTestar() {
               {r.rota && ` · pergunta ${r.rota}`}
               {r.similaridadeMemoria !== null && ` · ${Math.round(r.similaridadeMemoria * 100)}% parecida`}
             </div>
-            <div className="rounded-lg bg-zap-bolha px-3 py-2 text-sm">
-              <TextoWhatsApp texto={r.resposta} />
-            </div>
+            {r.intencao === 'encaminhar' && (
+              <div className="rounded-lg border border-violet-200 bg-violet-50 px-3 py-2 text-sm text-violet-900">
+                🧭 A orientação <strong>“{r.orientacao}”</strong> mandaria esta conversa direto para a fila <strong>{r.fila}</strong>, sem passar pela IA.
+              </div>
+            )}
+            {r.intencao !== 'encaminhar' && (
+              <div className="rounded-lg bg-zap-bolha px-3 py-2 text-sm">
+                <TextoWhatsApp texto={r.resposta} />
+              </div>
+            )}
             {r.fontes.length > 0 && <div className="text-xs text-slate-500">📄 Fonte: {r.fontes.join(' · ')}</div>}
+            {r.orientacoesSeguidas.length > 0 && (
+              <div className="text-xs text-slate-500">🧭 Seguiu: {r.orientacoesSeguidas.join(' · ')}</div>
+            )}
             {podeAvaliar && (
               <AvaliacaoResposta
                 avaliacao={avaliado}

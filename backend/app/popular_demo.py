@@ -18,6 +18,7 @@ from app.dominio.leads import StatusLead
 from app.dominio.modelos_negocio import MODELO_PADRAO, MODELOS
 from app.ia.simulado import ProvedorSimulado
 from app.models import (
+    Agendamento,
     Atendente,
     Conversa,
     Etiqueta,
@@ -26,10 +27,11 @@ from app.models import (
     Lead,
     MemoriaResposta,
     Mensagem,
+    Orientacao,
     PerguntaPendente,
     RodadaProva,
 )
-from app.servicos import memoria, negocio
+from app.servicos import agenda, memoria, negocio
 from app.servicos.atendimento import Atendimento
 from app.servicos.operacao import MOTIVOS_ENCERRAMENTO
 from app.tempo_real import CentralTempoReal
@@ -56,6 +58,7 @@ class Relogio:
 def popular(semente: int = 7) -> int:
     """Apaga os exemplos antigos e gera novos para o negócio configurado agora."""
     with SessaoLocal() as sessao:
+        sessao.execute(delete(Agendamento))
         antigas = sessao.scalars(select(Conversa.id).where(Conversa.telefone.like("552199%"))).all()
         sessao.execute(delete(Mensagem).where(Mensagem.conversa_id.in_(antigas)))
         sessao.execute(delete(Conversa).where(Conversa.id.in_(antigas)))
@@ -163,6 +166,9 @@ def gerar_conversas(sessao: Session, cfg: Configuracoes, agora: datetime, sement
             sessao.commit()
         criados += 1
 
+    if perfil.agendamento_online:
+        marcar_exemplos(sessao, cfg, perfil, agora, aleatorio, [a.nome for a in equipe])
+
     # ---------------------------------------------------------- agora: equipe trabalhando
     # Quem está online recebe pela distribuição automática; quem está na pausa não recebe.
     base = len(NOMES)
@@ -191,7 +197,21 @@ def gerar_conversas(sessao: Session, cfg: Configuracoes, agora: datetime, sement
         else:
             diz(opcao=aleatorio.choice(interesses))
         diz(aleatorio.choice(modelo.perguntas_demo))
+        if j == 5:  # orientação da equipe: palavra de urgência vai direto para a fila certa
+            regra = sessao.scalar(select(Orientacao).where(Orientacao.ativa.is_(True), Orientacao.fila_id.is_not(None))
+                                  .order_by(Orientacao.id))
+            if regra and regra.gatilhos:
+                diz(f"{regra.gatilhos[0].capitalize()}, o que eu faço?")
+                criados += 1
+                continue
         if j >= 6:  # ainda conversando com a IA
+            if j == 7 and perfil.agendamento_online:  # a IA marca a avaliação sozinha
+                diz("Quero marcar uma avaliação")
+                ultima = sessao.scalars(select(Mensagem).join(Conversa).where(Conversa.telefone == telefone)
+                                        .order_by(Mensagem.id.desc())).first()
+                horarios = [o["id"] for o in (ultima.opcoes or []) if o["id"].startswith("agenda_")]
+                if horarios:
+                    diz(opcao=horarios[min(2, len(horarios) - 1)])
             continue
         diz("Quero falar com um atendente")
         conversa = sessao.scalar(select(Conversa).where(Conversa.telefone == telefone))
@@ -211,6 +231,34 @@ def gerar_conversas(sessao: Session, cfg: Configuracoes, agora: datetime, sement
         criados += 1
     sessao.commit()
     return criados
+
+
+def marcar_exemplos(sessao: Session, cfg: Configuracoes, perfil, agora: datetime, aleatorio: random.Random,
+                    equipe: list[str]) -> None:
+    """Agenda das duas semanas: consultas que já aconteceram (com presença e falta) e as próximas."""
+    leads = sessao.scalars(select(Lead).where(Lead.telefone.like("552199%")).order_by(Lead.id)).all()
+    if not leads:
+        return
+    quem = ["Assistente virtual", "Assistente virtual", *equipe]
+    passados = agenda.horarios_livres(sessao, perfil, agora - timedelta(days=12), cfg.fuso_horario, 200)
+    passados = [h for h in passados if h < agora - timedelta(hours=1)]
+    for inicio in sorted(aleatorio.sample(passados, min(16, len(passados)))):
+        lead = aleatorio.choice(leads)
+        status = aleatorio.choices(["COMPARECEU", "FALTOU", "CANCELADO"], [8, 2, 1])[0]
+        sessao.add(Agendamento(lead_id=lead.id, inicio=inicio, servico=_servico(perfil, lead), status=status,
+                               criado_por=aleatorio.choice(quem), criado_em=inicio - timedelta(days=2)))
+    futuros = agenda.horarios_livres(sessao, perfil, agora, cfg.fuso_horario, 120)
+    pacientes = aleatorio.sample(leads, len(leads))
+    for n, inicio in enumerate(sorted(aleatorio.sample(futuros, min(14, len(futuros))))):
+        lead = pacientes[n % len(pacientes)]
+        criado_em = agora - timedelta(hours=aleatorio.randint(2, 60))
+        sessao.add(Agendamento(lead_id=lead.id, inicio=inicio, servico=_servico(perfil, lead), status="AGENDADO",
+                               criado_por=aleatorio.choice(quem), criado_em=criado_em))
+    sessao.commit()
+
+
+def _servico(perfil, lead: Lead) -> str:
+    return perfil.rotulos.get(lead.interesse or "", "Avaliação")[:60]
 
 
 if __name__ == "__main__":

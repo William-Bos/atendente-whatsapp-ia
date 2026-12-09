@@ -121,6 +121,7 @@ export type Config = {
   interesses: Record<string, string>
   statusLead: StatusLead[]
   horarioAtendimento: string
+  agendamentoOnline: boolean
 }
 
 export type InteresseNegocio = { codigo?: string | null; rotulo: string; palavras: string[] }
@@ -136,6 +137,7 @@ export type Negocio = {
   respostaInteresse: string
   expediente: Record<string, [string, string]>
   interesses: InteresseNegocio[]
+  agendamentoOnline: boolean
 }
 
 export type NegocioSalvo = Negocio & { modelo: string; editado: boolean; descricaoHorario: string }
@@ -183,8 +185,36 @@ export type ResultadoTeste = {
   memoriaId: number | null
   similaridadeMemoria: number | null
   rota: string | null
+  orientacao: string | null
+  fila: string | null
+  orientacoesSeguidas: string[]
   trechos: TrechoEncontrado[]
 }
+
+export type Orientacao = {
+  id: number
+  titulo: string
+  instrucao: string
+  gatilhos: string[]
+  fila: FilaResumo | null
+  ativa: boolean
+  usos: number
+  atualizadoEm: string
+}
+export type OrientacaoIn = { titulo: string; instrucao: string; gatilhos: string[]; filaId: number | null; ativa: boolean }
+
+export type StatusAgendamento = 'AGENDADO' | 'CANCELADO' | 'COMPARECEU' | 'FALTOU'
+export type Agendamento = {
+  id: number
+  inicio: string
+  servico: string
+  status: StatusAgendamento
+  criadoPor: string
+  criadoEm: string
+  conversaId: number | null
+  lead: Lead
+}
+export type HorarioLivre = { inicio: string; rotulo: string }
 
 export type Pendente = {
   id: number
@@ -375,6 +405,8 @@ export const api = {
   removerDocumento: (id: number) => requisicao<void>(`/api/treinamento/documentos/${id}`, { method: 'DELETE' }),
   testar: (pergunta: string) =>
     requisicao<ResultadoTeste>('/api/treinamento/testar', { method: 'POST', body: json({ pergunta }) }),
+  testarComRascunhos: (pergunta: string, incluirRascunhos: boolean) =>
+    requisicao<ResultadoTeste>('/api/treinamento/testar', { method: 'POST', body: json({ pergunta, incluirRascunhos }) }),
   avaliarTeste: (corpo: {
     pergunta: string
     resposta: string
@@ -393,6 +425,23 @@ export const api = {
   atualizarMemoria: (id: number, corpo: Partial<{ resposta: string; ativa: boolean }>) =>
     requisicao<Memoria>(`/api/treinamento/memoria/${id}`, { method: 'PATCH', body: json(corpo) }),
   removerMemoria: (id: number) => requisicao<void>(`/api/treinamento/memoria/${id}`, { method: 'DELETE' }),
+
+  // Orientações da equipe
+  orientacoes: () => requisicao<Orientacao[]>('/api/orientacoes'),
+  criarOrientacao: (corpo: OrientacaoIn) =>
+    requisicao<Orientacao>('/api/orientacoes', { method: 'POST', body: json(corpo) }),
+  editarOrientacao: (id: number, corpo: OrientacaoIn) =>
+    requisicao<Orientacao>(`/api/orientacoes/${id}`, { method: 'PUT', body: json(corpo) }),
+  removerOrientacao: (id: number) => requisicao<void>(`/api/orientacoes/${id}`, { method: 'DELETE' }),
+
+  // Agenda
+  agenda: (dias = 7, passados = 0) => requisicao<Agendamento[]>(`/api/agenda?dias=${dias}&passados=${passados}`),
+  agendaDoContato: (leadId: number) => requisicao<Agendamento[]>(`/api/agenda?lead_id=${leadId}`),
+  horariosLivres: (quantidade = 12) => requisicao<HorarioLivre[]>(`/api/agenda/livres?quantidade=${quantidade}`),
+  marcarConsulta: (corpo: { conversaId: number; inicio: string; servico?: string }) =>
+    requisicao<Agendamento>('/api/agenda', { method: 'POST', body: json(corpo) }),
+  statusConsulta: (id: number, status: StatusAgendamento) =>
+    requisicao<Agendamento>(`/api/agenda/${id}`, { method: 'PATCH', body: json({ status }) }),
 
   // Prova de qualidade
   ultimaProva: () => requisicao<RodadaProva | null>('/api/prova/ultima'),

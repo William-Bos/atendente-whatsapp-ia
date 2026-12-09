@@ -24,6 +24,7 @@ function paraFormulario(n: NegocioSalvo): Formulario {
     perguntaMenu: n.perguntaMenu,
     respostaInteresse: n.respostaInteresse,
     expediente: n.expediente,
+    agendamentoOnline: n.agendamentoOnline,
     interesses: n.interesses.map((i) => ({ codigo: i.codigo, rotulo: i.rotulo, palavras: i.palavras.join(', ') })),
   }
 }
@@ -213,6 +214,26 @@ function FormularioNegocio({
             </div>
           </Cartao>
 
+          <Cartao titulo="Agenda pelo WhatsApp">
+            <div className="space-y-3 p-4 text-sm">
+              <label className="flex items-start gap-2">
+                <input
+                  type="checkbox"
+                  className="mt-0.5"
+                  checked={form.agendamentoOnline}
+                  onChange={(e) => muda('agendamentoOnline', e.target.checked)}
+                />
+                <span>
+                  <strong>A IA marca a avaliação sozinha.</strong> Quando o paciente pede horário, ela mostra os horários livres
+                  e confirma a consulta, sem passar pela equipe.
+                </span>
+              </label>
+              <p className="text-xs text-slate-500">
+                Horários de 1 hora dentro do horário de atendimento, com pelo menos 2 horas de antecedência e até 14 dias
+                à frente. Um horário ocupado nunca é oferecido de novo. A equipe vê tudo em Agenda.
+              </p>
+            </div>
+          </Cartao>
         </div>
 
         <Cartao titulo="Mensagens do bot">

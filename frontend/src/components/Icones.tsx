@@ -48,3 +48,6 @@ export const IconeEtiqueta = (p: Props) => (
 export const IconeBusca = (p: Props) => (
   <Icone {...p}><circle cx="11" cy="11" r="6.5" /><path d="m20 20-4.2-4.2" /></Icone>
 )
+export const IconeAgenda = (p: Props) => (
+  <Icone {...p}><rect x="3.5" y="5" width="17" height="15.5" rx="2" /><path d="M3.5 10h17M8 3v4M16 3v4" /><path d="M8 14h2M14 14h2M8 17.5h2" /></Icone>
+)

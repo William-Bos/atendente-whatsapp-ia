@@ -15,8 +15,10 @@ import { AtendimentoPage } from './pages/AtendimentoPage'
 import { LeadsPage } from './pages/LeadsPage'
 import { ConhecimentoPage } from './pages/ConhecimentoPage'
 import { ConfiguracoesPage } from './pages/ConfiguracoesPage'
+import { AgendaPage } from './pages/AgendaPage'
 import { GavetaCliente } from './components/layout/GavetaCliente'
 import {
+  IconeAgenda,
   IconeCelular,
   IconeConfig,
   IconeContatos,
@@ -45,6 +47,7 @@ function Painel() {
   const principais = [
     { para: '/inicio', rotulo: 'Início', Icone: IconeInicio },
     { para: '/atendimento', rotulo: 'Conversas', Icone: IconeConversas, contador: paraMim, dica: 'suas conversas e fila' },
+    ...(config.data?.agendamentoOnline ? [{ para: '/agenda', rotulo: 'Agenda', Icone: IconeAgenda }] : []),
     { para: '/leads', rotulo: 'Contatos', Icone: IconeContatos },
     { para: '/conhecimento', rotulo: 'Base de conhecimento', Icone: IconeTreinar, contador: pendentes.data?.length, dica: 'perguntas sem resposta' },
     { para: '/equipe', rotulo: 'Equipe e filas', Icone: IconeEquipe },
@@ -108,6 +111,7 @@ function Painel() {
             <Route path="/atendimento" element={<AtendimentoPage />} />
             <Route path="/atendimento/:id" element={<AtendimentoPage />} />
             <Route path="/leads" element={<LeadsPage />} />
+            <Route path="/agenda" element={<AgendaPage />} />
             <Route path="/conhecimento" element={<ConhecimentoPage />} />
             <Route path="/equipe" element={<EquipePage />} />
             <Route path="/configuracoes" element={gestor ? <ConfiguracoesPage /> : <Navigate to="/inicio" replace />} />
