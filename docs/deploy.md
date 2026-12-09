@@ -29,22 +29,22 @@ O mesmo workflow roda sozinho a cada 3 dias. Ele gera as conversas de exemplo de
 
 1. Crie uma conta em https://vercel.com, entrando com o GitHub.
 2. Clique em **Add New → Project**, importe o repositório e configure:
-   - **Project Name:** `atendente-whatsapp-ia-api`
+   - **Project Name:** `atendente-whatsapp-ia`
    - **Root Directory:** `backend`
    - **Environment Variables:**
      - `DATABASE_URL`: a mesma URL do passo 1
      - `DATABASE_SCHEMA`: `atendente`
      - `GROQ_API_KEY` (opcional): sem ela, a IA simulada responde
 3. Clique em **Deploy**. A Vercel acha o `app` do FastAPI pelo `[tool.vercel]` do `pyproject.toml`.
-4. Teste o endereço `https://atendente-whatsapp-ia-api.vercel.app/api/saude`. Ele deve responder `{"status":"ok"}`.
+4. Teste o endereço `https://atendente-whatsapp-ia.vercel.app/api/saude`. Ele deve responder `{"status":"ok"}`.
 
 ## 4. Vercel: frontend
 
 1. Clique em **Add New → Project** e importe o mesmo repositório:
-   - **Project Name:** `atendente-whatsapp-ia`
+   - **Project Name:** `atendente-whatsapp-ia-front`
    - **Root Directory:** `frontend`. A Vercel detecta o Vite sozinha.
 2. Se o backend ficou com outro endereço, troque a URL em `frontend/vercel.json` antes do deploy.
-3. Clique em **Deploy** e abra o endereço `https://atendente-whatsapp-ia.vercel.app`.
+3. Clique em **Deploy** e abra o endereço `https://atendente-whatsapp-ia-front.vercel.app`.
 
 ## Observações
 
