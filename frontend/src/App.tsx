@@ -31,7 +31,7 @@ export function App() {
     { para: '/inicio', rotulo: 'Início', Icone: IconeInicio },
     { para: '/atendimento', rotulo: 'Conversas', Icone: IconeConversas, contador: naFila, dica: 'esperando atendente' },
     { para: '/leads', rotulo: 'Contatos', Icone: IconeContatos },
-    { para: '/conhecimento', rotulo: 'Treinar a IA', Icone: IconeTreinar, contador: pendentes.data?.length, dica: 'perguntas sem resposta' },
+    { para: '/conhecimento', rotulo: 'Base de conhecimento', Icone: IconeTreinar, contador: pendentes.data?.length, dica: 'perguntas sem resposta' },
     { para: '/configuracoes', rotulo: 'Configurações', Icone: IconeConfig },
   ]
 

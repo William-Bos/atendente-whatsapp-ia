@@ -27,7 +27,7 @@ export function ConhecimentoPage() {
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-2">
-        <h1 className="text-xl font-semibold">Treinar a IA</h1>
+        <h1 className="text-xl font-semibold">Base de conhecimento</h1>
         <button
           onClick={() => setInfoAberta(!infoAberta)}
           aria-expanded={infoAberta}
@@ -42,7 +42,7 @@ export function ConhecimentoPage() {
       </div>
 
       <p className="-mt-2 text-sm text-slate-500">
-        A <strong>base de conhecimento</strong> é tudo o que a IA sabe sobre o seu negócio: perguntas frequentes e documentos. O que você ensina aqui vale na hora, sem programador.
+        Tudo o que a IA sabe sobre o seu negócio: perguntas frequentes e documentos. O que você ensina aqui vale na hora, sem programador.
       </p>
 
       {infoAberta && <Explicacao onFechar={() => setInfoAberta(false)} />}
