@@ -45,3 +45,5 @@ Só local (William não usa mais a Vercel). `docker compose up --build`: o backe
 
 ## Fora do escopo
 Webhook real do WhatsApp, integração com CRM.
+
+- README.md é vitrine para contratante: o que resolve, link da demo, prints, funcionalidades, tecnologias em uma linha e aviso de demonstração com empresa fictícia. Nada de variáveis de ambiente, comandos, caminhos de arquivo ou deploy no README: isso vai em `docs/TECNICO.md`.
